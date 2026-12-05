@@ -25,6 +25,7 @@ Workspace packages ship TypeScript source (no build step). `apps/web/next.config
 ## Conventions
 
 - Database: Neon Postgres. Local development uses Neon's `develop` branch, not a local Postgres. Store Workspace data as JSONB, and everything else in normal tables.
+- On Windows, async psycopg needs a SelectorEventLoop. `fastapi dev` already uses one and `migrations/env.py` forces one. Async DB tests will need the same in `tests/conftest.py`.
 - Every ORM model module must be imported in `ladderlab_api/models.py` so Alembic autogenerate sees it.
 - After changing any endpoint or Pydantic model, run `pnpm gen:api` and commit the result together with the change.
 - No git hooks, no Turborepo (decided on purpose).
