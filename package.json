@@ -1,0 +1,15 @@
+{
+  "name": "ladderlab",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @ladderlab/web dev",
+    "gen:api": "cd apps/api && uv run python -m ladderlab_api.openapi_export ../../packages/api-client/openapi.json && cd ../.. && pnpm --filter @ladderlab/api-client generate",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,21 @@
+# Runs both apps as production-like containers, for testing and deployment checks.
+# Day-to-day development runs the apps directly (see README).
+# The database is Neon; set DATABASE_URL in apps/api/.env.
+services:
+  api:
+    build:
+      context: apps/api
+    env_file: apps/api/.env
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
