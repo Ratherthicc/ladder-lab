@@ -18,7 +18,7 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> AsyncEngine:
-    # pool_pre_ping: Neon scales idle databases to zero, so stale connections are expected.
+    """Shared engine. Pre-pings connections because Neon suspends idle databases."""
     return create_async_engine(get_settings().database_url, pool_pre_ping=True)
 
 

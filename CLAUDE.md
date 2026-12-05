@@ -22,6 +22,14 @@ Workspace packages ship TypeScript source (no build step). `apps/web/next.config
 - Repo root: `pnpm gen:api`, `pnpm lint`, `pnpm typecheck`, `pnpm test`.
 - In `apps/api`: `uv run ruff check .`, `uv run ruff format .`, `uv run pyright`, `uv run pytest`.
 
+## Comments
+
+- Write comments only where the code can't explain itself: a non-obvious reason, a workaround or a constraint.
+- Use doc comments only: Python docstrings, TS `/** */` on modules, classes, functions and exports. No inline `#` or `//` comments, except tool directives (`# noqa`, `# pyright: ignore`, `// biome-ignore`) with no extra explanation.
+- Keep them to one or two lines. Say why, not what. Don't restate code, names or types.
+- Don't leave commented-out code, TODO chatter or changelog-style notes.
+- Generated code (`packages/api-client/src/generated`, Alembic templates) is exempt.
+
 ## Conventions
 
 - Database: Neon Postgres. Local development uses Neon's `develop` branch, not a local Postgres. Store Workspace data as JSONB, and everything else in normal tables.

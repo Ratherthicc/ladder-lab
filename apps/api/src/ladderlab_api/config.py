@@ -22,4 +22,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # pyright: ignore[reportCallIssue]  # values come from the environment
+    return Settings()  # pyright: ignore[reportCallIssue]

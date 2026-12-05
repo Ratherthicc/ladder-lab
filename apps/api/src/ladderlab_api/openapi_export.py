@@ -1,6 +1,6 @@
-"""Write the OpenAPI schema to a file without starting the server.
+"""Write the OpenAPI schema to a file for `pnpm gen:api`.
 
-Used by `pnpm gen:api` at the repo root.
+Needs no server or database, so a placeholder DATABASE_URL is set before import.
 """
 
 import json
@@ -8,7 +8,6 @@ import os
 import sys
 from pathlib import Path
 
-# Building the schema never touches the database, so don't require a real .env.
 os.environ.setdefault("DATABASE_URL", "postgresql://schema:export@localhost/schema")
 
 from ladderlab_api.main import app  # noqa: E402
