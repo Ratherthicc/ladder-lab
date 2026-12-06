@@ -154,6 +154,28 @@ describe("connecting Ports", () => {
     ).toEqual({ ok: false, reason: "same-port" });
   });
 
+  it("allows several Wires on one Port", () => {
+    const both = connected(
+      connected(
+        placed("power-supply-24v", "lamp", "lamp"),
+        ["PS1", "+24V"],
+        ["H1", "X1"],
+      ),
+      ["PS1", "+24V"],
+      ["H2", "X1"],
+    );
+    expect(both.wires.map((w) => [w.from, w.to])).toEqual([
+      [
+        { component: "PS1", port: "+24V" },
+        { component: "H1", port: "X1" },
+      ],
+      [
+        { component: "PS1", port: "+24V" },
+        { component: "H2", port: "X1" },
+      ],
+    ]);
+  });
+
   it("rejects a Wire to a Port the Component doesn't have", () => {
     expect(
       connect(
