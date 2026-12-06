@@ -6,8 +6,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
+import { openGuestHandoff } from "@/components/workspaces/guest-handoff-prompt";
 import { currentAccountQueryKey } from "@/hooks/use-current-account";
 import { apiErrorMessage } from "@/lib/api-error";
+import { signUpWorkspaceName } from "@/lib/workspace/guest-handoff";
 
 export function VerifyEmail() {
   const router = useRouter();
@@ -16,8 +18,11 @@ export function VerifyEmail() {
   const { mutate, isError, error } = useMutation({
     ...verifyEmailMutation(),
     onSuccess: async () => {
+      const carried = await openGuestHandoff().keep(signUpWorkspaceName);
       await queryClient.invalidateQueries({ queryKey: currentAccountQueryKey });
-      router.replace("/account");
+      router.replace(
+        carried.status === "saved" ? `/workspaces/${carried.id}` : "/account",
+      );
     },
   });
 
