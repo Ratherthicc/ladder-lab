@@ -7,6 +7,7 @@ import {
   createSimulation,
   type Simulation,
   type SimulationSnapshot,
+  type UpdateWorkspaceResult,
   type Workspace,
 } from "@ladderlab/sim-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -45,7 +46,9 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   const saveSoon = useMemo(
     () =>
       debounce((document: Workspace) => {
-        void storeRef.current?.save(document);
+        storeRef.current?.save(document).catch((error: unknown) => {
+          console.warn("The Workspace could not be saved", error);
+        });
       }, saveDelayMs),
     [],
   );
@@ -61,14 +64,19 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     [saveSoon],
   );
 
-  /** Applies an edit to the latest document, so several edits in one event don't race. */
+  /**
+   * Applies an edit to the latest document, so several edits in one event don't race. A rejected
+   * edit is rolled back: the previous document stays and the rejection is returned.
+   */
   const edit = useCallback(
-    (change: (workspace: Workspace) => Workspace) => {
+    (change: (workspace: Workspace) => Workspace): UpdateWorkspaceResult => {
       const next = change(workspaceRef.current);
-      if (next === workspaceRef.current) return;
       const simulation = simulationRef.current;
-      if (!simulation?.updateWorkspace(next).ok) return;
+      if (next === workspaceRef.current || !simulation) return { ok: true };
+      const result = simulation.updateWorkspace(next);
+      if (!result.ok) return result;
       commit(next);
+      return result;
     },
     [commit],
   );

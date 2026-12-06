@@ -1,6 +1,10 @@
 "use client";
 
-import type { ComponentModelId, Workspace } from "@ladderlab/sim-engine";
+import type {
+  ComponentModelId,
+  NetState,
+  Workspace,
+} from "@ladderlab/sim-engine";
 import {
   ConnectionMode,
   type Edge,
@@ -11,10 +15,11 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/base.css";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
+import { faults, wireNets } from "@/lib/workspace/circuit";
 import {
   connect,
   deleteComponent,
@@ -48,6 +53,16 @@ const rejectionDetail: Record<RejectionReason, string> = {
     "It was saved by a different version of LadderLab. It was kept in this browser as a backup, and the editor started empty.",
 };
 
+const rejectionToastMs = 6000;
+
+const netClass: Record<NetState | "unknown", string> = {
+  "+24V": "net-24v",
+  "0V": "net-0v",
+  floating: "net-floating",
+  short: "net-short",
+  unknown: "",
+};
+
 function portOf(node: string, handle: string | null | undefined) {
   return { component: node, port: handle ?? "" };
 }
@@ -56,11 +71,28 @@ function Editor() {
   const {
     workspace,
     snapshot,
-    edit,
+    edit: editSimulation,
     restart,
     loadRejection,
     dismissLoadRejection,
   } = useWorkspaceSimulation(openGuestWorkspaceStore);
+  const [rejection, setRejection] = useState<{ message: string }>();
+  const edit = useCallback(
+    (change: (workspace: Workspace) => Workspace) => {
+      const result = editSimulation(change);
+      if (!result.ok) {
+        setRejection({
+          message: result.errors.map((e) => e.message).join(" "),
+        });
+      }
+    },
+    [editSimulation],
+  );
+  useEffect(() => {
+    if (rejection === undefined) return;
+    const timer = setTimeout(() => setRejection(undefined), rejectionToastMs);
+    return () => clearTimeout(timer);
+  }, [rejection]);
   const { screenToFlowPosition } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedCount = useRef(0);
@@ -84,6 +116,12 @@ function Editor() {
     [workspace.components, snapshot, selected],
   );
 
+  const nets = useMemo(
+    () => wireNets(workspace, snapshot),
+    [workspace, snapshot],
+  );
+  const faulted = useMemo(() => faults(snapshot), [snapshot]);
+
   const edges = useMemo(
     (): Edge[] =>
       workspace.wires.map((wire) => ({
@@ -93,9 +131,10 @@ function Editor() {
         target: wire.to.component,
         targetHandle: wire.to.port,
         type: "smoothstep",
+        className: `workspace-wire ${netClass[nets[wire.id] ?? "unknown"]}`,
         selected: selected.has(wire.id),
       })),
-    [workspace.wires, selected],
+    [workspace.wires, nets, selected],
   );
 
   const updateSelection = useCallback(
@@ -210,15 +249,6 @@ function Editor() {
       <p className="m-0 rounded-panel border border-amber-lo bg-chip-amber px-4 py-2 text-[14px] text-amber-ink min-[900px]:hidden">
         The Workspace editor works best on a larger screen.
       </p>
-      {loadRejection && (
-        <Toast
-          tone="fault"
-          title="Your saved Workspace couldn't be opened"
-          onDismiss={dismissLoadRejection}
-        >
-          {rejectionDetail[loadRejection]}
-        </Toast>
-      )}
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold text-[14px] text-ink-muted">Add</span>
         {palette.map((model) => (
@@ -250,6 +280,42 @@ function Editor() {
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={deleteKeys}
         />
+        {(faulted.length > 0 ||
+          rejection !== undefined ||
+          loadRejection !== undefined) && (
+          <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
+            {loadRejection !== undefined && (
+              <Toast
+                tone="fault"
+                title="Your saved Workspace couldn't be opened"
+                className="pointer-events-auto"
+                onDismiss={dismissLoadRejection}
+              >
+                {rejectionDetail[loadRejection]}
+              </Toast>
+            )}
+            {faulted.map((fault) => (
+              <Toast
+                key={fault.component}
+                tone="fault"
+                title={`${fault.component} is in Fault`}
+                className="pointer-events-auto"
+              >
+                {fault.explanation}
+              </Toast>
+            ))}
+            {rejection !== undefined && (
+              <Toast
+                tone="fault"
+                title="That change was undone"
+                className="pointer-events-auto"
+                onDismiss={() => setRejection(undefined)}
+              >
+                {rejection.message}
+              </Toast>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

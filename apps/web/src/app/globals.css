@@ -69,6 +69,9 @@
   --highlight: #ffffff;
   --shade: #2e2821;
   --focus: #27211b;
+  --net-24v: #a8432c;
+  --net-0v: #2f62a8;
+  --net-floating: #9a928a;
 
   --background: var(--cabinet);
   --foreground: var(--graphite);
