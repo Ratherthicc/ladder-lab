@@ -1,4 +1,5 @@
 import {
+  type ComponentAction,
   type ComponentModel,
   type ComponentSnapshot,
   componentModels,
@@ -12,7 +13,7 @@ import {
   type PortDrive,
   portKey,
 } from "./nets";
-import type { PortRef, Wire, Workspace } from "./workspace";
+import type { PortRef, Workspace } from "./workspace";
 
 /** Plain, serializable state of a Simulation at one moment. */
 export interface SimulationSnapshot {
@@ -20,9 +21,22 @@ export interface SimulationSnapshot {
   nets: NetSnapshot[];
 }
 
+export type InteractionErrorCode = "unknown-component" | "unsupported-action";
+
+/** Why an interaction with a Component was not carried out. */
+export interface InteractionError {
+  code: InteractionErrorCode;
+  message: string;
+}
+
+export type InteractResult =
+  | { ok: true }
+  | { ok: false; error: InteractionError };
+
 /** One running instance of a Workspace, which owns everything that changes while it runs. */
 export interface Simulation {
   snapshot(): SimulationSnapshot;
+  interact(componentId: string, action: ComponentAction): InteractResult;
 }
 
 export type CreateSimulationResult =
@@ -40,26 +54,71 @@ interface PlacedComponent {
   id: string;
   modelId: ComponentSnapshot["model"];
   model: ComponentModel;
+  state: unknown;
 }
 
 class WorkspaceSimulation implements Simulation {
   readonly #components: PlacedComponent[];
-  readonly #nets: NetSnapshot[];
-  readonly #faulted: ReadonlySet<string>;
+  readonly #wires: readonly Connection[];
+  #nets: NetSnapshot[] = [];
+  #faulted: ReadonlySet<string> = new Set();
 
   constructor(workspace: Workspace) {
-    this.#components = workspace.components.flatMap((component) =>
-      isComponentModelId(component.model)
-        ? [
-            {
-              id: component.id,
-              modelId: component.model,
-              model: componentModels[component.model],
-            },
-          ]
-        : [],
+    this.#components = workspace.components.flatMap((component) => {
+      if (!isComponentModelId(component.model)) return [];
+      const model: ComponentModel = componentModels[component.model];
+      return [
+        {
+          id: component.id,
+          modelId: component.model,
+          model,
+          state: model.initialState,
+        },
+      ];
+    });
+    this.#wires = workspace.wires;
+    this.#resolveNets();
+  }
+
+  interact(componentId: string, action: ComponentAction): InteractResult {
+    const component = this.#components.find((c) => c.id === componentId);
+    if (!component) {
+      return {
+        ok: false,
+        error: {
+          code: "unknown-component",
+          message: `No Component with id "${componentId}"`,
+        },
+      };
+    }
+    const state = component.model.interact?.(component.state, action);
+    if (state === undefined) {
+      return {
+        ok: false,
+        error: {
+          code: "unsupported-action",
+          message: `Component "${componentId}" does not support ${JSON.stringify(action.type)}`,
+        },
+      };
+    }
+    component.state = state;
+    this.#resolveNets();
+    return { ok: true };
+  }
+
+  #resolveNets(): void {
+    const connections = this.#components.flatMap((component) =>
+      (component.model.connections?.(component.state) ?? []).map(
+        ([from, to]) => ({
+          from: { component: component.id, port: from },
+          to: { component: component.id, port: to },
+        }),
+      ),
     );
-    const resolved = resolveCircuit(this.#components, workspace.wires);
+    const resolved = resolveCircuit(this.#components, [
+      ...this.#wires,
+      ...connections,
+    ]);
     this.#nets = resolved.nets;
     this.#faulted = resolved.faulted;
   }
@@ -76,6 +135,7 @@ class WorkspaceSimulation implements Simulation {
         (port) =>
           netOf.get(portKey({ component: component.id, port }))?.state ??
           "floating",
+        component.state,
         this.#faulted.has(component.id),
       );
       components[component.id] = {
@@ -93,6 +153,12 @@ class WorkspaceSimulation implements Simulation {
   }
 }
 
+/** Two Ports joined by a Wire or inside a Component. */
+interface Connection {
+  from: PortRef;
+  to: PortRef;
+}
+
 interface Driver {
   component: PlacedComponent;
   drive: PortDrive;
@@ -104,7 +170,7 @@ interface Driver {
  */
 function resolveCircuit(
   components: readonly PlacedComponent[],
-  wires: readonly Wire[],
+  connections: readonly Connection[],
 ): { nets: NetSnapshot[]; faulted: ReadonlySet<string> } {
   const ports: PortRef[] = [];
   const drivers = new Map<string, Driver>();
@@ -119,7 +185,7 @@ function resolveCircuit(
     }
   }
 
-  const nets = groupIntoNets(ports, wires).map((netPorts) => ({
+  const nets = groupIntoNets(ports, connections).map((netPorts) => ({
     ports: netPorts,
     drivers: netPorts.flatMap((port) => drivers.get(portKey(port)) ?? []),
     shorted: false,
