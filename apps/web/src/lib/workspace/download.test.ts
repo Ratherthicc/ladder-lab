@@ -70,6 +70,22 @@ describe("Download notes", () => {
     expect(notes.general).toEqual([]);
   });
 
+  it("puts errors in a Timer or Counter declaration next to that declaration", () => {
+    const notes = notesOf({
+      ok: false,
+      errors: [
+        error(["timers", 1, "address"], "No %TM99"),
+        error(["counters", 0, "presetCount"], "Too small"),
+      ],
+    });
+    expect(notes.byTimer.get(1)?.map((n) => n.message)).toEqual(["No %TM99"]);
+    expect(notes.byCounter.get(0)?.map((n) => n.message)).toEqual([
+      "Too small",
+    ]);
+    expect(notes.general).toEqual([]);
+    expect(notes.byRung.size).toBe(0);
+  });
+
   it("keeps errors that point at no Rung for the whole Program", () => {
     const notes = notesOf({
       ok: false,

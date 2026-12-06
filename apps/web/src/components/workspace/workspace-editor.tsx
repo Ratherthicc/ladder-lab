@@ -46,7 +46,7 @@ import { historyShortcut } from "@/lib/workspace/history-shortcut";
 import { emptyProgram } from "@/lib/workspace/program";
 import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
-import { ProgramEditor } from "./program-editor";
+import { liveBlocksOf, ProgramEditor } from "./program-editor";
 import {
   type EditMode,
   useWorkspaceSimulation,
@@ -472,6 +472,7 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
                 downloaded[selectedController.id],
               )}
               result={downloadResults[selectedController.id]}
+              live={liveBlocksOf(snapshot?.components[selectedController.id])}
               onChange={(change) =>
                 edit((current) => {
                   const controller = current.components.find(

@@ -1,4 +1,11 @@
-import type { Program, Workspace } from "@ladderlab/sim-engine";
+import type {
+  CoilKind,
+  Condition,
+  ContactKind,
+  Program,
+  Rung,
+  Workspace,
+} from "@ladderlab/sim-engine";
 import { describe, expect, it } from "vitest";
 import {
   deleteComponent,
@@ -7,6 +14,7 @@ import {
   setProgram,
 } from "./document";
 import { createEditingSession, type EditingSession } from "./editing-session";
+import { addCounter, addTimer, removeTimer, setTimer } from "./program";
 
 function sessionSavingTo(saved: Workspace[]) {
   return createEditingSession(emptyWorkspace(), {
@@ -221,3 +229,180 @@ function lampLitWhilePressed(session: EditingSession): boolean {
   simulation.step(50);
   return lamp?.model === "lamp" && lamp.lit;
 }
+
+/** The bench with a second push button, S2, on I1. */
+const twoButtonBench: Workspace = {
+  ...bench,
+  components: [
+    ...bench.components,
+    { id: "S2", model: "push-button", position: at },
+  ],
+  wires: [
+    ...bench.wires,
+    {
+      id: "W7",
+      from: { component: "PS1", port: "+24V" },
+      to: { component: "S2", port: "1" },
+    },
+    {
+      id: "W8",
+      from: { component: "S2", port: "2" },
+      to: { component: "K1", port: "I1" },
+    },
+  ],
+};
+
+const contact = (
+  address: string,
+  kind: ContactKind = "normally-open",
+): Condition => ({ type: "contact", address, contact: kind });
+
+const rung = (
+  conditions: Condition[],
+  address: string,
+  kind?: CoilKind,
+): Rung => ({
+  condition: { type: "series", conditions },
+  coil: kind ? { address, kind } : { address },
+});
+
+function runningOnBench(program: Program): EditingSession {
+  const session = createEditingSession(twoButtonBench, { save: () => {} });
+  session.edit((workspace) => setProgram(workspace, "K1", program));
+  const result = session.download("K1");
+  if (!result.ok) throw new Error(result.errors[0]?.message);
+  return session;
+}
+
+function press(session: EditingSession, button: string, holdMs = 50) {
+  session.simulation.interact(button, { type: "press" });
+  session.simulation.step(holdMs);
+  session.simulation.interact(button, { type: "release" });
+  session.simulation.step(50);
+}
+
+function lampLit(session: EditingSession): boolean {
+  const lamp = session.simulation.snapshot().components.H1;
+  return lamp?.model === "lamp" && lamp.lit;
+}
+
+function controllerOf(session: EditingSession) {
+  const controller = session.simulation.snapshot().components.K1;
+  if (controller?.model !== "controller") throw new Error("No Controller K1");
+  return controller;
+}
+
+describe("Set and Reset Coils, rising edges, Timers and Counters on a bench", () => {
+  it("latches the lamp on with a Set Coil and turns it off with a Reset Coil", () => {
+    const session = runningOnBench({
+      rungs: [
+        rung([contact("%I0.0")], "%Q0.0", "set"),
+        rung([contact("%I0.1")], "%Q0.0", "reset"),
+      ],
+    });
+
+    press(session, "S1");
+    expect(lampLit(session)).toBe(true);
+    press(session, "S2");
+    expect(lampLit(session)).toBe(false);
+  });
+
+  it("turns the lamp on its preset after the input turns on, counting the elapsed time", () => {
+    const session = runningOnBench({
+      ...setTimer(addTimer({ rungs: [] }), 0, { presetMs: 1000 }),
+      rungs: [
+        rung([contact("%I0.0")], "%TM0"),
+        rung([contact("%TM0.Q")], "%Q0.0"),
+      ],
+    });
+
+    session.simulation.interact("S1", { type: "press" });
+    session.simulation.step(500);
+    expect(controllerOf(session).timers["%TM0"]?.elapsedMs).toBe(500);
+    expect(lampLit(session)).toBe(false);
+    session.simulation.step(500);
+    expect(lampLit(session)).toBe(true);
+    session.simulation.interact("S1", { type: "release" });
+    session.simulation.step(50);
+    expect(lampLit(session)).toBe(false);
+    expect(controllerOf(session).timers["%TM0"]?.elapsedMs).toBe(0);
+  });
+
+  it("turns the lamp on after the preset number of presses and clears on reset", () => {
+    const session = runningOnBench({
+      ...addCounter({ rungs: [] }),
+      rungs: [
+        rung([contact("%I0.0")], "%C0"),
+        rung([contact("%I0.1")], "%C0.R"),
+        rung([contact("%C0.Q")], "%Q0.0"),
+      ],
+    });
+
+    press(session, "S1");
+    press(session, "S1");
+    expect(controllerOf(session).counters["%C0"]?.count).toBe(2);
+    expect(lampLit(session)).toBe(false);
+    press(session, "S1");
+    expect(lampLit(session)).toBe(true);
+
+    press(session, "S2");
+    expect(controllerOf(session).counters["%C0"]?.count).toBe(0);
+    expect(lampLit(session)).toBe(false);
+  });
+
+  it("toggles the lamp once per press with a rising-edge Contact, however long it is held", () => {
+    const session = runningOnBench({
+      rungs: [
+        rung([contact("%I0.0", "rising-edge")], "%M0"),
+        rung(
+          [
+            {
+              type: "parallel",
+              conditions: [
+                {
+                  type: "series",
+                  conditions: [
+                    contact("%M0"),
+                    contact("%Q0.0", "normally-closed"),
+                  ],
+                },
+                {
+                  type: "series",
+                  conditions: [
+                    contact("%M0", "normally-closed"),
+                    contact("%Q0.0"),
+                  ],
+                },
+              ],
+            },
+          ],
+          "%Q0.0",
+        ),
+      ],
+    });
+
+    press(session, "S1", 500);
+    expect(lampLit(session)).toBe(true);
+    press(session, "S1", 730);
+    expect(lampLit(session)).toBe(false);
+  });
+
+  it("rejects a Download that still uses a removed Timer, at the Rung that uses it", () => {
+    const session = createEditingSession(twoButtonBench, { save: () => {} });
+    const program: Program = {
+      ...addTimer({ rungs: [] }),
+      rungs: [
+        rung([contact("%I0.0")], "%M0"),
+        rung([contact("%TM0.Q")], "%Q0.0"),
+      ],
+    };
+    session.edit((workspace) =>
+      setProgram(workspace, "K1", removeTimer(program, 0)),
+    );
+
+    const result = session.download("K1");
+    expect(!result.ok && result.errors.map((e) => [e.code, e.path[1]])).toEqual(
+      [["undeclared-timer", 1]],
+    );
+  });
+});
