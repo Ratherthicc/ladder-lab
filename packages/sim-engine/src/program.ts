@@ -28,8 +28,18 @@ export interface SymbolicName {
   address: string;
 }
 
+export type TimerType = "on-delay" | "off-delay";
+
+/** A Timer the Program uses: a Coil on `address` drives its input and `<address>.Q` reads its output. */
+export interface TimerDeclaration {
+  address: string;
+  type: TimerType;
+  presetMs: number;
+}
+
 export interface Program {
   symbols?: SymbolicName[];
+  timers?: TimerDeclaration[];
   rungs: Rung[];
 }
 
@@ -67,6 +77,15 @@ export const programSchema = z.object({
       }),
     )
     .optional(),
+  timers: z
+    .array(
+      z.object({
+        address: z.string(),
+        type: z.enum(["on-delay", "off-delay"]),
+        presetMs: z.number().int().positive(),
+      }),
+    )
+    .optional(),
   rungs: z.array(
     z.object({
       condition: conditionSchema,
@@ -84,7 +103,13 @@ export type ProgramErrorCode =
   | "unknown-address"
   | "coil-writes-input"
   | "duplicate-symbol"
-  | "unknown-symbol";
+  | "unknown-symbol"
+  | "not-a-timer-address"
+  | "duplicate-timer"
+  | "undeclared-timer"
+  | "coil-writes-timer-output"
+  | "contact-reads-timer-input"
+  | "timer-coil-kind";
 
 /** One problem in a Program; `path` points into the Program. */
 export interface ProgramError {
@@ -102,30 +127,45 @@ export interface ProgramWarning {
   message: string;
 }
 
-/** The input, output and memory bits a Controller has, which its Program's Addresses must name. */
+/** The input, output and memory bits and the Timers a Controller has, which its Program's Addresses must name. */
 export interface ControllerIo {
   inputs: number;
   outputs: number;
   memory: number;
+  timers: number;
 }
 
-/** A Controller's input, output and memory bits during one Scan. */
+export interface TimerState {
+  elapsedMs: number;
+  output: boolean;
+}
+
+/** A Controller's bits and Timers during one Scan; `timers` follows the order of the Program's declarations. */
 export interface ScanImage {
   readonly inputs: readonly boolean[];
   outputs: boolean[];
   memory: boolean[];
+  timers: TimerState[];
+  readonly periodMs: number;
 }
 
 /** Runs every Rung once against the image, in order; it keeps rising-edge Contacts' previous values between calls. */
 export type CompiledProgram = (image: ScanImage) => void;
 
 export type CompileResult =
-  | { ok: true; run: CompiledProgram; warnings: ProgramWarning[] }
+  | {
+      ok: true;
+      run: CompiledProgram;
+      /** The Addresses of the declared Timers, in the order `ScanImage.timers` keeps them. */
+      timers: string[];
+      warnings: ProgramWarning[];
+    }
   | { ok: false; errors: ProgramError[] };
 
 type Path = (string | number)[];
 
-type Area = "I" | "Q" | "M";
+/** `TM` is a Timer's input and `TM.Q` its output. */
+type Area = "I" | "Q" | "M" | "TM" | "TM.Q";
 
 interface Bit {
   area: Area;
@@ -171,25 +211,77 @@ export function compileProgram(
     symbols.set(symbol.name, bit);
   });
 
-  const resolve = (address: string, path: Path): Bit | undefined => {
-    if (!SYMBOLIC_NAME.test(address)) {
-      return parseAddress(address, io, path, errors);
+  const timers = new Map<number, { slot: number } & TimerDeclaration>();
+  parsed.data.timers?.forEach((timer, i) => {
+    const path = ["timers", i, "address"];
+    const bit = parseAddress(timer.address, io, path, errors);
+    if (!bit) return;
+    if (bit.area !== "TM") {
+      errors.push({
+        code: "not-a-timer-address",
+        path,
+        message: `A Timer is declared on a Timer Address, not ${timer.address}`,
+      });
+      return;
     }
-    if (!symbols.has(address)) {
+    if (timers.has(bit.index)) {
+      errors.push({
+        code: "duplicate-timer",
+        path,
+        message: `The Timer ${timer.address} is declared more than once`,
+      });
+      return;
+    }
+    timers.set(bit.index, { ...timer, slot: timers.size });
+  });
+
+  const resolve = (address: string, path: Path): Bit | undefined => {
+    const bit = SYMBOLIC_NAME.test(address)
+      ? resolveSymbol(address, path)
+      : parseAddress(address, io, path, errors);
+    if (bit && (bit.area === "TM" || bit.area === "TM.Q")) {
+      if (!timers.has(bit.index)) {
+        errors.push({
+          code: "undeclared-timer",
+          path,
+          message: `The Timer ${formatAddress({ area: "TM", index: bit.index })} is not declared`,
+        });
+        return undefined;
+      }
+    }
+    return bit;
+  };
+
+  const resolveSymbol = (name: string, path: Path): Bit | undefined => {
+    if (!symbols.has(name)) {
       errors.push({
         code: "unknown-symbol",
         path,
-        message: `No symbolic name ${address}`,
+        message: `No symbolic name ${name}`,
       });
     }
-    return symbols.get(address);
+    return symbols.get(name);
   };
 
   const read = (address: string, path: Path) => {
     const bit = resolve(address, path);
     if (!bit) return () => false;
     const { area, index } = bit;
-    return (image: ScanImage) => readBits(image, area)[index] ?? false;
+    switch (area) {
+      case "TM":
+        errors.push({
+          code: "contact-reads-timer-input",
+          path,
+          message: `A Contact reads a Timer's output ${formatAddress({ area: "TM.Q", index })}, not its input`,
+        });
+        return () => false;
+      case "TM.Q": {
+        const slot = timers.get(index)?.slot ?? 0;
+        return (image: ScanImage) => image.timers[slot]?.output ?? false;
+      }
+      default:
+        return (image: ScanImage) => readBits(image, area)[index] ?? false;
+    }
   };
 
   const compileCondition = (
@@ -239,7 +331,23 @@ export function compileProgram(
       });
       return () => {};
     }
+    if (area === "TM.Q") {
+      errors.push({
+        code: "coil-writes-timer-output",
+        path: coilPath,
+        message: `A Coil drives a Timer's input, not its output ${address}`,
+      });
+      return () => {};
+    }
     const { kind } = rung.coil;
+    if (area === "TM" && kind !== undefined) {
+      errors.push({
+        code: "timer-coil-kind",
+        path: ["rungs", i, "coil", "kind"],
+        message: `A Timer's input ${address} is driven by a plain Coil, not a ${kind === "set" ? "Set" : "Reset"} Coil`,
+      });
+      return () => {};
+    }
     const earlierWriter = lastWriter.get(address);
     const earlier = earlierWriter?.rung;
     if (
@@ -254,6 +362,19 @@ export function compileProgram(
       });
     }
     lastWriter.set(address, { rung: i, kind });
+    const timer = area === "TM" ? timers.get(index) : undefined;
+    if (timer) {
+      return (image: ScanImage) => {
+        const { slot } = timer;
+        image.timers[slot] = runTimer(
+          timer,
+          image.timers[slot] ?? stoppedTimer,
+          condition(image),
+          image.periodMs,
+        );
+      };
+    }
+    if (area !== "Q" && area !== "M") return () => {};
     return (image: ScanImage) => {
       const result = condition(image);
       const bits = writableBits(image, area);
@@ -266,10 +387,30 @@ export function compileProgram(
   return {
     ok: true,
     warnings,
+    timers: [...timers.keys()].map((index) =>
+      formatAddress({ area: "TM", index }),
+    ),
     run: (image) => {
       for (const rung of rungs) rung(image);
     },
   };
+}
+
+export const stoppedTimer: TimerState = { elapsedMs: 0, output: false };
+
+function runTimer(
+  timer: TimerDeclaration,
+  state: TimerState,
+  input: boolean,
+  periodMs: number,
+): TimerState {
+  const elapsedMs = Math.min(timer.presetMs, state.elapsedMs + periodMs);
+  const done = elapsedMs >= timer.presetMs;
+  if (timer.type === "on-delay") {
+    return input ? { elapsedMs, output: done } : stoppedTimer;
+  }
+  if (input) return { elapsedMs: 0, output: true };
+  return state.output ? { elapsedMs, output: !done } : state;
 }
 
 function compileContact(
@@ -301,7 +442,7 @@ function evaluateAll(
   return parts.map((part) => part(image));
 }
 
-function readBits(image: ScanImage, area: Area): readonly boolean[] {
+function readBits(image: ScanImage, area: "I" | "Q" | "M"): readonly boolean[] {
   return area === "I" ? image.inputs : writableBits(image, area);
 }
 
@@ -310,11 +451,21 @@ function writableBits(image: ScanImage, area: "Q" | "M"): boolean[] {
 }
 
 function formatAddress({ area, index }: Bit): string {
-  return area === "M" ? `%M${index}` : `%${area}0.${index}`;
+  switch (area) {
+    case "M":
+      return `%M${index}`;
+    case "TM":
+      return `%TM${index}`;
+    case "TM.Q":
+      return `%TM${index}.Q`;
+    default:
+      return `%${area}0.${index}`;
+  }
 }
 
 const IO_ADDRESS = /^%([IQ])(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const MEMORY_ADDRESS = /^%M(0|[1-9]\d*)$/;
+const TIMER_ADDRESS = /^%TM(0|[1-9]\d*)(\.Q)?$/;
 
 function parseAddress(
   address: string,
@@ -331,7 +482,13 @@ function parseAddress(
     });
     return undefined;
   }
-  const count = { I: io.inputs, Q: io.outputs, M: io.memory }[bit.area];
+  const count = {
+    I: io.inputs,
+    Q: io.outputs,
+    M: io.memory,
+    TM: io.timers,
+    "TM.Q": io.timers,
+  }[bit.area];
   if (bit.word !== 0 || bit.index >= count) {
     errors.push({
       code: "unknown-address",
@@ -346,6 +503,14 @@ function parseAddress(
 function matchAddress(address: string): (Bit & { word: number }) | undefined {
   const memory = MEMORY_ADDRESS.exec(address);
   if (memory) return { area: "M", word: 0, index: Number(memory[1]) };
+  const timer = TIMER_ADDRESS.exec(address);
+  if (timer) {
+    return {
+      area: timer[2] ? "TM.Q" : "TM",
+      word: 0,
+      index: Number(timer[1]),
+    };
+  }
   const io = IO_ADDRESS.exec(address);
   if (!io) return undefined;
   return {

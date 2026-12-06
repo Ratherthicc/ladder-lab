@@ -21,6 +21,8 @@ export {
   programSchema,
   type Rung,
   type SymbolicName,
+  type TimerDeclaration,
+  type TimerType,
 } from "./program";
 export {
   type CreateSimulationResult,
