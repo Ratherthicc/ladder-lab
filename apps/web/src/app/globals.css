@@ -2,43 +2,173 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/**
+ * LadderLab Control Cabinet design system. One theme, no dark mode.
+ * Raw tokens live in :root; @theme exposes them as utilities and maps shadcn's semantic names onto them.
+ */
+:root {
+  --cabinet: #dfd8d1;
+  --cabinet-dot: #cfc8c0;
+  --cabinet-floor: #ede7e1;
+  --panel-top: #f9f3ed;
+  --panel-bottom: #e4ddd7;
+  --panel-edge: #b2aaa2;
+  --panel-ledge: #cac3bb;
+  --card-top: #fffaf4;
+  --card-bottom: #f2ece6;
+  --card-edge: #bdb6ae;
+  --divider: #d7d0c9;
+  --rule: #c6bfb7;
+  --well: #e7e1da;
+  --well-dot: #c1bab3;
+  --chip: #f4efe8;
+  --chip-green: #efe9e2;
+  --chip-amber: #fae8c9;
+  --graphite: #27211b;
+  --ink-muted: #59524a;
+  --ink-label: #4a433b;
+  --ink-body: #49433b;
+  --plate: #342e27;
+  --plate-ink: #f8f3ec;
+  --bezel-top: #463f37;
+  --start-green: #2d7940;
+  --start-green-hi: #368f4e;
+  --start-green-lo: #276a39;
+  --start-green-pressed: #266737;
+  --on-start-green: #ffffff;
+  --amber: #f0a83b;
+  --amber-hi: #fbc04e;
+  --amber-lo: #d89735;
+  --amber-deep: #906522;
+  --amber-ink: #875b1b;
+  --pilot-green: #48c065;
+  --pilot-green-deep: #2b733c;
+  --stop-red: #c03531;
+  --stop-red-ink: #af2e2a;
+  --stop-red-deep: #731f1d;
+  --lamp-off: #ada69d;
+  --lamp-off-deep: #665e56;
+  --lamp-empty: #d6cfc7;
+  --screw-mid: #bcb5ad;
+  --screw-rim: #7b736b;
+  --lcd: #28221c;
+  --lcd-ink: #96fdae;
+  --lcd-fault: #f98e7f;
+  --secondary-top: #fffbf7;
+  --secondary-bottom: #ebe4de;
+  --secondary-edge: #b6afa7;
+  --disabled-bottom: #e2dbd4;
+  --disabled-edge: #ccc5bd;
+  --disabled-ink: #776f67;
+  --toast-surface: #fef8f2;
+  --toast-surface-fault: #fdf8f2;
+  --toast-edge: #e4ded7;
+  --toast-edge-fault: #e0d9d3;
+  --toast-icon-well: #f0eae3;
+  --toast-icon-well-fault: #eee8e1;
+  --highlight: #ffffff;
+  --shade: #2e2821;
+  --focus: #27211b;
+
+  --background: var(--cabinet);
+  --foreground: var(--graphite);
+  --card: var(--card-top);
+  --card-foreground: var(--graphite);
+  --popover: var(--toast-surface);
+  --popover-foreground: var(--graphite);
+  --primary: var(--start-green);
+  --primary-foreground: var(--on-start-green);
+  --secondary: var(--secondary-bottom);
+  --secondary-foreground: var(--graphite);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--chip);
+  --accent-foreground: var(--graphite);
+  --destructive: var(--stop-red);
+  --border: var(--rule);
+  --input: var(--card-edge);
+  --ring: var(--focus);
+  --radius: 1rem;
+}
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-cabinet: var(--cabinet);
+  --color-cabinet-dot: var(--cabinet-dot);
+  --color-cabinet-floor: var(--cabinet-floor);
+  --color-panel-top: var(--panel-top);
+  --color-panel-bottom: var(--panel-bottom);
+  --color-panel-edge: var(--panel-edge);
+  --color-card-top: var(--card-top);
+  --color-card-bottom: var(--card-bottom);
+  --color-card-edge: var(--card-edge);
+  --color-divider: var(--divider);
+  --color-rule: var(--rule);
+  --color-well: var(--well);
+  --color-well-dot: var(--well-dot);
+  --color-chip: var(--chip);
+  --color-chip-green: var(--chip-green);
+  --color-chip-amber: var(--chip-amber);
+  --color-graphite: var(--graphite);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-label: var(--ink-label);
+  --color-ink-body: var(--ink-body);
+  --color-plate: var(--plate);
+  --color-plate-ink: var(--plate-ink);
+  --color-start-green: var(--start-green);
+  --color-start-green-hi: var(--start-green-hi);
+  --color-start-green-lo: var(--start-green-lo);
+  --color-start-green-pressed: var(--start-green-pressed);
+  --color-on-start-green: var(--on-start-green);
+  --color-amber: var(--amber);
+  --color-amber-hi: var(--amber-hi);
+  --color-amber-lo: var(--amber-lo);
+  --color-amber-ink: var(--amber-ink);
+  --color-pilot-green: var(--pilot-green);
+  --color-stop-red: var(--stop-red);
+  --color-stop-red-ink: var(--stop-red-ink);
+  --color-lamp-off: var(--lamp-off);
+  --color-lcd: var(--lcd);
+  --color-lcd-ink: var(--lcd-ink);
+  --color-lcd-fault: var(--lcd-fault);
+  --color-secondary-top: var(--secondary-top);
+  --color-secondary-bottom: var(--secondary-bottom);
+  --color-secondary-edge: var(--secondary-edge);
+  --color-disabled-bottom: var(--disabled-bottom);
+  --color-disabled-edge: var(--disabled-edge);
+  --color-disabled-ink: var(--disabled-ink);
+  --color-toast-surface: var(--toast-surface);
+  --color-toast-surface-fault: var(--toast-surface-fault);
+  --color-toast-edge: var(--toast-edge);
+  --color-toast-edge-fault: var(--toast-edge-fault);
+  --color-toast-icon-well: var(--toast-icon-well);
+  --color-toast-icon-well-fault: var(--toast-icon-well-fault);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-display: var(--font-archivo), "Arial Narrow", sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+  --font-lcd: var(--font-dm-mono), ui-monospace, monospace;
+  --font-heading: var(--font-display);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -46,85 +176,79 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-plate: 8px;
+  --radius-lcd: 12px;
+  --radius-bezel: 16px;
+  --radius-panel: 20px;
+  --radius-card: 22px;
+  --radius-toast: 28px;
+
+  --shadow-panel:
+    inset 0 1px 0 var(--highlight), 0 2px 0 var(--panel-ledge),
+    0 6px 14px rgb(46 40 33 / 0.13);
+  --shadow-card:
+    inset 0 1px 0 var(--highlight), 0 1px 2px rgb(46 40 33 / 0.072);
+  --shadow-well:
+    inset 0 2px 6px rgb(46 40 33 / 0.086), inset 0 0 0 1px rgb(46 40 33 / 0.043);
+  --shadow-button-color:
+    inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -3px 0 rgb(46 40 33 / 0.144),
+    0 2px 3px rgb(46 40 33 / 0.18);
+  --shadow-button-secondary:
+    inset 0 1px 0 var(--highlight), inset 0 -2px 0 rgb(46 40 33 / 0.043),
+    0 1px 2px rgb(46 40 33 / 0.13);
+  --shadow-button-pressed: inset 0 2px 5px rgb(46 40 33 / 0.252);
+  --shadow-chip:
+    inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 0 rgb(46 40 33 / 0.063);
+  --shadow-plate: inset 0 1px 0 rgb(255 255 255 / 0.2);
+  --shadow-lcd:
+    inset 0 2px 5px rgb(46 40 33 / 0.396), 0 1px 0 rgb(255 255 255 / 0.7);
+  --shadow-toast:
+    inset 0 1px 0 var(--highlight), 0 1px 2px rgb(46 40 33 / 0.045),
+    0 10px 24px rgb(46 40 33 / 0.072);
 }
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+/** Archivo Expanded at 800: the face for page titles and Panel headings. */
+@utility display-face {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+/** Corners read as pressed sheet metal rather than circles, where the browser supports it. */
+@utility corner-metal {
+  /* biome-ignore lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+}
+
+/** The cabinet ground: putty under a 36px dot grid. */
+@utility cabinet-ground {
+  background-color: var(--cabinet);
+  background-image: radial-gradient(
+    var(--cabinet-dot) 1.5px,
+    transparent 1.7px
+  );
+  background-size: 36px 36px;
+  background-position: 18px 18px;
+}
+
+/** A recessed Well surface with its own dot grid; `--dot-pitch` sets the grid size. */
+@utility well-ground {
+  background-color: var(--well);
+  background-image: radial-gradient(var(--well-dot) 1.2px, transparent 1.4px);
+  background-size: var(--dot-pitch, 36px) var(--dot-pitch, 36px);
+  background-position: calc(var(--dot-pitch, 36px) / 2)
+    calc(var(--dot-pitch, 36px) / 2);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
-    @apply font-sans;
+    @apply font-sans text-graphite;
+  }
+  body {
+    @apply cabinet-ground text-foreground;
   }
 }

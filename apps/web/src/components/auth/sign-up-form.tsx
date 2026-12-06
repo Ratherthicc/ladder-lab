@@ -73,7 +73,7 @@ export function SignUpForm() {
             {apiErrorMessage(signUp.error)}
           </p>
         ) : null}
-        <Button type="submit" disabled={signUp.isPending}>
+        <Button type="submit" variant="primary" disabled={signUp.isPending}>
           {signUp.isPending ? "Creating account…" : "Create account"}
         </Button>
         <p className="text-center text-sm text-muted-foreground">

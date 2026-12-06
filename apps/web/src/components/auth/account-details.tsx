@@ -52,7 +52,7 @@ export function AccountDetails() {
           Roles: {roles.join(", ")}
         </p>
         <Button
-          variant="outline"
+          variant="secondary"
           onClick={() => signOut.mutate({})}
           disabled={signOut.isPending}
         >
