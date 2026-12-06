@@ -5,8 +5,14 @@ import {
   isComponentModelId,
 } from "./component-models";
 import { parseWorkspace, type WorkspaceError } from "./errors";
-import { type NetPort, type NetSnapshot, portKey, resolveNets } from "./nets";
-import type { Workspace } from "./workspace";
+import {
+  groupIntoNets,
+  type NetSnapshot,
+  netStateOf,
+  type PortDrive,
+  portKey,
+} from "./nets";
+import type { PortRef, Wire, Workspace } from "./workspace";
 
 /** Plain, serializable state of a Simulation at one moment. */
 export interface SimulationSnapshot {
@@ -39,6 +45,7 @@ interface PlacedComponent {
 class WorkspaceSimulation implements Simulation {
   readonly #components: PlacedComponent[];
   readonly #nets: NetSnapshot[];
+  readonly #faulted: ReadonlySet<string>;
 
   constructor(workspace: Workspace) {
     this.#components = workspace.components.flatMap((component) =>
@@ -52,15 +59,9 @@ class WorkspaceSimulation implements Simulation {
           ]
         : [],
     );
-    const ports: NetPort[] = this.#components.flatMap((component) =>
-      component.model.ports
-        .filter((port) => port.kind === "electrical")
-        .map((port) => ({
-          ref: { component: component.id, port: port.name },
-          drives: port.drives,
-        })),
-    );
-    this.#nets = resolveNets(ports, workspace.wires);
+    const resolved = resolveCircuit(this.#components, workspace.wires);
+    this.#nets = resolved.nets;
+    this.#faulted = resolved.faulted;
   }
 
   snapshot(): SimulationSnapshot {
@@ -75,6 +76,7 @@ class WorkspaceSimulation implements Simulation {
         (port) =>
           netOf.get(portKey({ component: component.id, port }))?.state ??
           "floating",
+        this.#faulted.has(component.id),
       );
       components[component.id] = {
         model: component.modelId,
@@ -89,4 +91,68 @@ class WorkspaceSimulation implements Simulation {
       })),
     };
   }
+}
+
+interface Driver {
+  component: PlacedComponent;
+  drive: PortDrive;
+}
+
+/**
+ * Resolves the Nets and which Components are in Fault, re-resolving until stable so visiting order
+ * doesn't matter. A Net that was shorted stays reported as the short after its supplies cut out.
+ */
+function resolveCircuit(
+  components: readonly PlacedComponent[],
+  wires: readonly Wire[],
+): { nets: NetSnapshot[]; faulted: ReadonlySet<string> } {
+  const ports: PortRef[] = [];
+  const drivers = new Map<string, Driver>();
+  for (const component of components) {
+    for (const port of component.model.ports) {
+      if (port.kind !== "electrical") continue;
+      const ref = { component: component.id, port: port.name };
+      ports.push(ref);
+      if (port.drives) {
+        drivers.set(portKey(ref), { component, drive: port.drives });
+      }
+    }
+  }
+
+  const nets = groupIntoNets(ports, wires).map((netPorts) => ({
+    ports: netPorts,
+    drivers: netPorts.flatMap((port) => drivers.get(portKey(port)) ?? []),
+    shorted: false,
+  }));
+  const faulted = new Set<string>();
+  const activeDrives = (net: (typeof nets)[number]) =>
+    net.drivers
+      .filter((driver) => !faulted.has(driver.component.id))
+      .map((driver) => driver.drive);
+
+  for (;;) {
+    const newlyFaulted: string[] = [];
+    for (const net of nets) {
+      if (netStateOf(activeDrives(net)) !== "short") continue;
+      net.shorted = true;
+      for (const driver of net.drivers) {
+        if (
+          driver.component.model.cutsOutputOnShort &&
+          !faulted.has(driver.component.id)
+        ) {
+          newlyFaulted.push(driver.component.id);
+        }
+      }
+    }
+    if (newlyFaulted.length === 0) break;
+    for (const id of newlyFaulted) faulted.add(id);
+  }
+
+  return {
+    nets: nets.map((net) => ({
+      state: net.shorted ? "short" : netStateOf(activeDrives(net)),
+      ports: net.ports,
+    })),
+    faulted,
+  };
 }

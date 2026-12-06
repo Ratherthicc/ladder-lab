@@ -12,7 +12,9 @@ export interface PortDefinition {
 /** A Component Model's Ports and how its snapshot follows from its Ports' Nets. */
 export interface ComponentModel<State extends object = object> {
   ports: readonly PortDefinition[];
-  snapshot(netState: (port: string) => NetState): State;
+  /** Whether the Component goes into Fault, and stops driving, while it drives a shorted Net. */
+  cutsOutputOnShort?: boolean;
+  snapshot(netState: (port: string) => NetState, fault: boolean): State;
 }
 
 function defineModel<State extends object>(
@@ -27,7 +29,8 @@ export const componentModels = {
       { name: "+24V", kind: "electrical", drives: "+24V" },
       { name: "0V", kind: "electrical", drives: "0V" },
     ],
-    snapshot: () => ({}),
+    cutsOutputOnShort: true,
+    snapshot: (_netState, fault) => ({ fault }),
   }),
   lamp: defineModel({
     ports: [

@@ -10,23 +10,17 @@ export interface NetSnapshot {
   ports: PortRef[];
 }
 
-/** An electrical Port as the Net resolver sees it. */
-export interface NetPort {
-  ref: PortRef;
-  drives?: PortDrive;
-}
-
 export function portKey(ref: PortRef): string {
   return JSON.stringify([ref.component, ref.port]);
 }
 
-/** Groups Ports into Nets by the Wires between them and works out each Net's state. */
-export function resolveNets(
-  ports: readonly NetPort[],
+/** Groups Ports into Nets by the Wires between them. */
+export function groupIntoNets(
+  ports: readonly PortRef[],
   wires: readonly { from: PortRef; to: PortRef }[],
-): NetSnapshot[] {
+): PortRef[][] {
   const parent = new Map<string, string>();
-  for (const port of ports) parent.set(portKey(port.ref), portKey(port.ref));
+  for (const port of ports) parent.set(portKey(port), portKey(port));
 
   const find = (key: string): string => {
     let root = key;
@@ -41,21 +35,25 @@ export function resolveNets(
     if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b));
   }
 
-  const byRoot = new Map<string, NetSnapshot>();
+  const byRoot = new Map<string, PortRef[]>();
   for (const port of ports) {
-    const root = find(portKey(port.ref));
+    const root = find(portKey(port));
     let net = byRoot.get(root);
     if (!net) {
-      net = { state: "floating", ports: [] };
+      net = [];
       byRoot.set(root, net);
     }
-    net.ports.push(port.ref);
-    if (port.drives) net.state = combine(net.state, port.drives);
+    net.push(port);
   }
   return [...byRoot.values()];
 }
 
-function combine(state: NetState, drive: PortDrive): NetState {
-  if (state === "floating" || state === drive) return drive;
-  return "short";
+/** The state of a Net whose Ports drive the given potentials. */
+export function netStateOf(drives: Iterable<PortDrive>): NetState {
+  let state: NetState = "floating";
+  for (const drive of drives) {
+    if (state === "floating" || state === drive) state = drive;
+    else return "short";
+  }
+  return state;
 }
