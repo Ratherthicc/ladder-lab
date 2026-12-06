@@ -19,9 +19,14 @@ function check(text: string): CheckResult {
   return checkDocument(document);
 }
 
+/** Cleared once an Account holds the Workspace, or the Learner declined to keep it. */
+export interface GuestWorkspaceStore extends WorkspaceStore {
+  clear(): Promise<void>;
+}
+
 export function createGuestWorkspaceStore(
   storage: KeyValueStorage,
-): WorkspaceStore {
+): GuestWorkspaceStore {
   return {
     async load() {
       const stored = storage.getItem(key);
@@ -35,15 +40,19 @@ export function createGuestWorkspaceStore(
     async save(workspace) {
       storage.setItem(key, JSON.stringify(workspace));
     },
+    async clear() {
+      storage.removeItem(key);
+    },
   };
 }
 
 /** Keeps nothing, for browsers that block storage, so the editor still works for this visit. */
-const unavailableStore: WorkspaceStore = {
+const unavailableStore: GuestWorkspaceStore = {
   async load() {
     return { status: "empty" };
   },
   async save() {},
+  async clear() {},
 };
 
 /**
@@ -52,7 +61,7 @@ const unavailableStore: WorkspaceStore = {
  */
 export function openGuestWorkspaceStore(
   getStorage: () => KeyValueStorage = () => window.localStorage,
-): WorkspaceStore {
+): GuestWorkspaceStore {
   try {
     return createGuestWorkspaceStore(getStorage());
   } catch (error) {
