@@ -14,6 +14,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/base.css";
 import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/ui/toast";
 import {
   connect,
   deleteComponent,
@@ -21,6 +22,10 @@ import {
   moveComponent,
   placeComponent,
 } from "@/lib/workspace/document";
+import {
+  openGuestWorkspaceStore,
+  type RejectionReason,
+} from "@/lib/workspace/guest-store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
 import { useWorkspaceSimulation } from "./use-workspace-simulation";
 import { componentViews } from "./views";
@@ -36,12 +41,26 @@ const deleteKeys = ["Backspace", "Delete"];
 /** Spreads Components placed in a row so they don't land exactly on top of each other. */
 const placementStagger = 24;
 
+const rejectionDetail: Record<RejectionReason, string> = {
+  invalid:
+    "It was kept in this browser as a backup, and the editor started empty.",
+  "unsupported-version":
+    "It was saved by a different version of LadderLab. It was kept in this browser as a backup, and the editor started empty.",
+};
+
 function portOf(node: string, handle: string | null | undefined) {
   return { component: node, port: handle ?? "" };
 }
 
 function Editor() {
-  const { workspace, snapshot, edit, restart } = useWorkspaceSimulation();
+  const {
+    workspace,
+    snapshot,
+    edit,
+    restart,
+    loadRejection,
+    dismissLoadRejection,
+  } = useWorkspaceSimulation(openGuestWorkspaceStore);
   const { screenToFlowPosition } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedCount = useRef(0);
@@ -191,6 +210,15 @@ function Editor() {
       <p className="m-0 rounded-panel border border-amber-lo bg-chip-amber px-4 py-2 text-[14px] text-amber-ink min-[900px]:hidden">
         The Workspace editor works best on a larger screen.
       </p>
+      {loadRejection && (
+        <Toast
+          tone="fault"
+          title="Your saved Workspace couldn't be opened"
+          onDismiss={dismissLoadRejection}
+        >
+          {rejectionDetail[loadRejection]}
+        </Toast>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-semibold text-[14px] text-ink-muted">Add</span>
         {palette.map((model) => (

@@ -4,7 +4,7 @@ import { WorkspaceEditor } from "@/components/workspace/workspace-editor";
 
 export const metadata: Metadata = { title: "Workspace · LadderLab" };
 
-/** Open to Guests: nothing here needs an Account, and nothing is saved yet. */
+/** Open to Guests: nothing here needs an Account, and the Workspace is kept in this browser. */
 export default function WorkspacePage() {
   return (
     <div className="mx-auto box-border flex h-svh w-full max-w-400 flex-col gap-4 px-[clamp(12px,1.4vw,20px)] pt-5 pb-5">
