@@ -45,6 +45,7 @@ describe("a Controller", () => {
       inputs: off8,
       outputs: off4,
       timers: {},
+      counters: {},
     });
   });
 

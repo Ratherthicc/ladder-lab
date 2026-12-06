@@ -37,9 +37,16 @@ export interface TimerDeclaration {
   presetMs: number;
 }
 
+/** An up Counter the Program uses: a Coil on `address` counts, one on `<address>.R` resets it and `<address>.Q` reads its output. */
+export interface CounterDeclaration {
+  address: string;
+  presetCount: number;
+}
+
 export interface Program {
   symbols?: SymbolicName[];
   timers?: TimerDeclaration[];
+  counters?: CounterDeclaration[];
   rungs: Rung[];
 }
 
@@ -86,6 +93,14 @@ export const programSchema = z.object({
       }),
     )
     .optional(),
+  counters: z
+    .array(
+      z.object({
+        address: z.string(),
+        presetCount: z.number().int().positive(),
+      }),
+    )
+    .optional(),
   rungs: z.array(
     z.object({
       condition: conditionSchema,
@@ -109,7 +124,13 @@ export type ProgramErrorCode =
   | "undeclared-timer"
   | "coil-writes-timer-output"
   | "contact-reads-timer-input"
-  | "timer-coil-kind";
+  | "timer-coil-kind"
+  | "not-a-counter-address"
+  | "duplicate-counter"
+  | "undeclared-counter"
+  | "coil-writes-counter-output"
+  | "contact-reads-counter-input"
+  | "counter-coil-kind";
 
 /** One problem in a Program; `path` points into the Program. */
 export interface ProgramError {
@@ -127,12 +148,13 @@ export interface ProgramWarning {
   message: string;
 }
 
-/** The input, output and memory bits and the Timers a Controller has, which its Program's Addresses must name. */
+/** The input, output and memory bits, Timers and Counters a Controller has, which its Program's Addresses must name. */
 export interface ControllerIo {
   inputs: number;
   outputs: number;
   memory: number;
   timers: number;
+  counters: number;
 }
 
 export interface TimerState {
@@ -140,12 +162,20 @@ export interface TimerState {
   output: boolean;
 }
 
-/** A Controller's bits and Timers during one Scan; `timers` follows the order of the Program's declarations. */
+/** `input` and `reset` are what the Coils on the Counter's inputs last wrote. */
+export interface CounterState {
+  count: number;
+  input: boolean;
+  reset: boolean;
+}
+
+/** A Controller's bits, Timers and Counters during one Scan; `timers` and `counters` follow the order of the Program's declarations. */
 export interface ScanImage {
   readonly inputs: readonly boolean[];
   outputs: boolean[];
   memory: boolean[];
   timers: TimerState[];
+  counters: CounterState[];
   readonly periodMs: number;
 }
 
@@ -158,14 +188,16 @@ export type CompileResult =
       run: CompiledProgram;
       /** The Addresses of the declared Timers, in the order `ScanImage.timers` keeps them. */
       timers: string[];
+      /** The Addresses of the declared Counters, in the order `ScanImage.counters` keeps them. */
+      counters: string[];
       warnings: ProgramWarning[];
     }
   | { ok: false; errors: ProgramError[] };
 
 type Path = (string | number)[];
 
-/** `TM` is a Timer's input and `TM.Q` its output. */
-type Area = "I" | "Q" | "M" | "TM" | "TM.Q";
+/** `TM` is a Timer's input and `TM.Q` its output; `C` is a Counter's count input, `C.R` its reset input and `C.Q` its output. */
+type Area = "I" | "Q" | "M" | "TM" | "TM.Q" | "C" | "C.R" | "C.Q";
 
 interface Bit {
   area: Area;
@@ -235,6 +267,30 @@ export function compileProgram(
     timers.set(bit.index, { ...timer, slot: timers.size });
   });
 
+  const counters = new Map<number, { slot: number } & CounterDeclaration>();
+  parsed.data.counters?.forEach((counter, i) => {
+    const path = ["counters", i, "address"];
+    const bit = parseAddress(counter.address, io, path, errors);
+    if (!bit) return;
+    if (bit.area !== "C") {
+      errors.push({
+        code: "not-a-counter-address",
+        path,
+        message: `A Counter is declared on a Counter Address, not ${counter.address}`,
+      });
+      return;
+    }
+    if (counters.has(bit.index)) {
+      errors.push({
+        code: "duplicate-counter",
+        path,
+        message: `The Counter ${counter.address} is declared more than once`,
+      });
+      return;
+    }
+    counters.set(bit.index, { ...counter, slot: counters.size });
+  });
+
   const resolve = (address: string, path: Path): Bit | undefined => {
     const bit = SYMBOLIC_NAME.test(address)
       ? resolveSymbol(address, path)
@@ -248,6 +304,14 @@ export function compileProgram(
         });
         return undefined;
       }
+    }
+    if (bit && isCounterArea(bit.area) && !counters.has(bit.index)) {
+      errors.push({
+        code: "undeclared-counter",
+        path,
+        message: `The Counter ${formatAddress({ area: "C", index: bit.index })} is not declared`,
+      });
+      return undefined;
     }
     return bit;
   };
@@ -278,6 +342,21 @@ export function compileProgram(
       case "TM.Q": {
         const slot = timers.get(index)?.slot ?? 0;
         return (image: ScanImage) => image.timers[slot]?.output ?? false;
+      }
+      case "C":
+      case "C.R":
+        errors.push({
+          code: "contact-reads-counter-input",
+          path,
+          message: `A Contact reads a Counter's output ${formatAddress({ area: "C.Q", index })}, not its input`,
+        });
+        return () => false;
+      case "C.Q": {
+        const counter = counters.get(index);
+        const slot = counter?.slot ?? 0;
+        const preset = counter?.presetCount ?? 0;
+        return (image: ScanImage) =>
+          (image.counters[slot]?.count ?? 0) >= preset;
       }
       default:
         return (image: ScanImage) => readBits(image, area)[index] ?? false;
@@ -348,6 +427,22 @@ export function compileProgram(
       });
       return () => {};
     }
+    if (area === "C.Q") {
+      errors.push({
+        code: "coil-writes-counter-output",
+        path: coilPath,
+        message: `A Coil drives a Counter's inputs, not its output ${address}`,
+      });
+      return () => {};
+    }
+    if ((area === "C" || area === "C.R") && kind !== undefined) {
+      errors.push({
+        code: "counter-coil-kind",
+        path: ["rungs", i, "coil", "kind"],
+        message: `A Counter's input ${address} is driven by a plain Coil, not a ${kind === "set" ? "Set" : "Reset"} Coil`,
+      });
+      return () => {};
+    }
     const earlierWriter = lastWriter.get(address);
     const earlier = earlierWriter?.rung;
     if (
@@ -374,6 +469,18 @@ export function compileProgram(
         );
       };
     }
+    const counter =
+      area === "C" || area === "C.R" ? counters.get(index) : undefined;
+    if (counter) {
+      const write = area === "C" ? countInput : resetInput;
+      return (image: ScanImage) => {
+        const { slot } = counter;
+        image.counters[slot] = write(
+          image.counters[slot] ?? clearedCounter,
+          condition(image),
+        );
+      };
+    }
     if (area !== "Q" && area !== "M") return () => {};
     return (image: ScanImage) => {
       const result = condition(image);
@@ -389,6 +496,9 @@ export function compileProgram(
     warnings,
     timers: [...timers.keys()].map((index) =>
       formatAddress({ area: "TM", index }),
+    ),
+    counters: [...counters.keys()].map((index) =>
+      formatAddress({ area: "C", index }),
     ),
     run: (image) => {
       for (const rung of rungs) rung(image);
@@ -413,6 +523,30 @@ function runTimer(
   return state.output ? { elapsedMs, output: !done } : state;
 }
 
+export const clearedCounter: CounterState = {
+  count: 0,
+  input: false,
+  reset: false,
+};
+
+function countInput(state: CounterState, input: boolean): CounterState {
+  const counts = isRisingEdge(state.input, input) && !state.reset;
+  return { ...state, input, count: counts ? state.count + 1 : state.count };
+}
+
+/** Zeroes the count for as long as the reset input is on, whichever Rung runs first. */
+function resetInput(state: CounterState, reset: boolean): CounterState {
+  return { ...state, reset, count: reset ? 0 : state.count };
+}
+
+function isRisingEdge(previous: boolean, current: boolean): boolean {
+  return current && !previous;
+}
+
+function isCounterArea(area: Area): boolean {
+  return area === "C" || area === "C.R" || area === "C.Q";
+}
+
 function compileContact(
   bit: (image: ScanImage) => boolean,
   kind: ContactKind,
@@ -426,7 +560,7 @@ function compileContact(
       let previous = false;
       return (image) => {
         const current = bit(image);
-        const rising = current && !previous;
+        const rising = isRisingEdge(previous, current);
         previous = current;
         return rising;
       };
@@ -458,6 +592,12 @@ function formatAddress({ area, index }: Bit): string {
       return `%TM${index}`;
     case "TM.Q":
       return `%TM${index}.Q`;
+    case "C":
+      return `%C${index}`;
+    case "C.R":
+      return `%C${index}.R`;
+    case "C.Q":
+      return `%C${index}.Q`;
     default:
       return `%${area}0.${index}`;
   }
@@ -466,6 +606,7 @@ function formatAddress({ area, index }: Bit): string {
 const IO_ADDRESS = /^%([IQ])(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const MEMORY_ADDRESS = /^%M(0|[1-9]\d*)$/;
 const TIMER_ADDRESS = /^%TM(0|[1-9]\d*)(\.Q)?$/;
+const COUNTER_ADDRESS = /^%C(0|[1-9]\d*)(\.[RQ])?$/;
 
 function parseAddress(
   address: string,
@@ -488,6 +629,9 @@ function parseAddress(
     M: io.memory,
     TM: io.timers,
     "TM.Q": io.timers,
+    C: io.counters,
+    "C.R": io.counters,
+    "C.Q": io.counters,
   }[bit.area];
   if (bit.word !== 0 || bit.index >= count) {
     errors.push({
@@ -509,6 +653,15 @@ function matchAddress(address: string): (Bit & { word: number }) | undefined {
       area: timer[2] ? "TM.Q" : "TM",
       word: 0,
       index: Number(timer[1]),
+    };
+  }
+  const counter = COUNTER_ADDRESS.exec(address);
+  if (counter) {
+    const suffix = counter[2];
+    return {
+      area: suffix === ".R" ? "C.R" : suffix === ".Q" ? "C.Q" : "C",
+      word: 0,
+      index: Number(counter[1]),
     };
   }
   const io = IO_ADDRESS.exec(address);

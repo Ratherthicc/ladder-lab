@@ -86,6 +86,10 @@ _Avoid_: Variable, register, tag, pin
 A **Controller** block that switches its output a preset time after its input changes: on-delay turns on once the input has stayed on that long, off-delay stays on that long after the input turns off.
 _Avoid_: Delay, clock, countdown
 
+**Counter**:
+A **Controller** block that counts each time its count input turns on, turns its output on once the count reaches a preset, and goes back to zero while its reset input is on.
+_Avoid_: Tally, accumulator, totalizer
+
 **Download**:
 Replacing the **Program** a **Controller** runs with the **Learner**'s edited version, which resets the **Controller**'s memory.
 _Avoid_: Deploy, upload, flash, apply
