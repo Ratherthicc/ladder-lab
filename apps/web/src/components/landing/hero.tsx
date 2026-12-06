@@ -179,8 +179,8 @@ export function Hero() {
             <PlayIcon data-icon="inline-start" aria-hidden="true" />
             Start Lesson 1
           </Link>
-          <Link href="/sign-up" className={buttonVariants()}>
-            Open a Workspace
+          <Link href="/workspace" className={buttonVariants()}>
+            Try it without an Account
             <ArrowRight data-icon="inline-end" aria-hidden="true" />
           </Link>
         </div>
