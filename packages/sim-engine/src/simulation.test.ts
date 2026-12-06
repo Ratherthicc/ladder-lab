@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSimulation, type SimulationSnapshot, snapshot } from "./index";
+import { createSimulation, type SimulationSnapshot } from "./index";
 
 const at = { x: 0, y: 0 };
 
@@ -25,7 +25,7 @@ function lampWorkspace(wires: ReturnType<typeof wire>[]) {
 function simulate(document: unknown) {
   const result = createSimulation(document);
   if (!result.ok) throw new Error(JSON.stringify(result.errors));
-  return snapshot(result.simulation);
+  return result.simulation.snapshot();
 }
 
 function netOf(state: SimulationSnapshot, component: string, port: string) {
