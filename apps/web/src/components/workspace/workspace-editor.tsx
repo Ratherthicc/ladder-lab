@@ -1,0 +1,237 @@
+"use client";
+
+import type { ComponentModelId, Workspace } from "@ladderlab/sim-engine";
+import {
+  ConnectionMode,
+  type Edge,
+  type EdgeChangeset,
+  type IsValidConnection,
+  type NodeChangeset,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+} from "@xyflow/react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import "@xyflow/react/dist/base.css";
+import { Button } from "@/components/ui/button";
+import {
+  connect,
+  deleteComponent,
+  disconnect,
+  moveComponent,
+  placeComponent,
+} from "@/lib/workspace/document";
+import { type ComponentNode, ComponentNodeView } from "./component-node";
+import { useWorkspaceSimulation } from "./use-workspace-simulation";
+import { componentViews } from "./views";
+import "./workspace-editor.css";
+
+const nodeTypes = { component: ComponentNodeView };
+
+/** The Component Models this editor offers so far; the others only have placeholder views. */
+const palette: readonly ComponentModelId[] = ["power-supply-24v", "lamp"];
+
+const deleteKeys = ["Backspace", "Delete"];
+
+/** Spreads Components placed in a row so they don't land exactly on top of each other. */
+const placementStagger = 24;
+
+function portOf(node: string, handle: string | null | undefined) {
+  return { component: node, port: handle ?? "" };
+}
+
+function Editor() {
+  const { workspace, snapshot, edit, restart } = useWorkspaceSimulation();
+  const { screenToFlowPosition } = useReactFlow();
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const placedCount = useRef(0);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+
+  const nodes = useMemo(
+    (): ComponentNode[] =>
+      workspace.components.map((component) => {
+        const model = component.model as ComponentModelId;
+        const view = componentViews[model];
+        return {
+          id: component.id,
+          type: "component",
+          position: component.position,
+          width: view.width,
+          height: view.height,
+          selected: selected.has(component.id),
+          data: { model, snapshot: snapshot?.components[component.id] },
+        };
+      }),
+    [workspace.components, snapshot, selected],
+  );
+
+  const edges = useMemo(
+    (): Edge[] =>
+      workspace.wires.map((wire) => ({
+        id: wire.id,
+        source: wire.from.component,
+        sourceHandle: wire.from.port,
+        target: wire.to.component,
+        targetHandle: wire.to.port,
+        type: "smoothstep",
+        selected: selected.has(wire.id),
+      })),
+    [workspace.wires, selected],
+  );
+
+  const updateSelection = useCallback(
+    (changes: Iterable<{ id: string; type: string; selected?: boolean }>) => {
+      setSelected((current) => {
+        let next: Set<string> | undefined;
+        for (const change of changes) {
+          if (change.type !== "select" && change.type !== "remove") continue;
+          next ??= new Set(current);
+          if (change.type === "select" && change.selected) next.add(change.id);
+          else next.delete(change.id);
+        }
+        return next ?? current;
+      });
+    },
+    [],
+  );
+
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<ComponentNode>) => {
+      edit((current) => {
+        let next: Workspace = current;
+        for (const change of changes) {
+          if (change.type === "position" && change.position) {
+            next = moveComponent(next, change.id, change.position);
+          } else if (change.type === "remove") {
+            next = deleteComponent(next, change.id);
+          }
+        }
+        return next;
+      });
+      updateSelection(changes);
+    },
+    [edit, updateSelection],
+  );
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChangeset) => {
+      edit((current) => {
+        let next: Workspace = current;
+        for (const change of changes) {
+          if (change.type === "remove") next = disconnect(next, change.id);
+        }
+        return next;
+      });
+      updateSelection(changes);
+    },
+    [edit, updateSelection],
+  );
+
+  const onConnect = useCallback(
+    (connection: {
+      source: string;
+      sourceHandle?: string | null;
+      target: string;
+      targetHandle?: string | null;
+    }) => {
+      edit((current) => {
+        const result = connect(
+          current,
+          portOf(connection.source, connection.sourceHandle),
+          portOf(connection.target, connection.targetHandle),
+        );
+        return result.ok ? result.workspace : current;
+      });
+    },
+    [edit],
+  );
+
+  const isValidConnection = useCallback<IsValidConnection>(
+    (connection) =>
+      connect(
+        workspace,
+        portOf(connection.source, connection.sourceHandle),
+        portOf(connection.target, connection.targetHandle),
+      ).ok,
+    [workspace],
+  );
+
+  const place = (model: ComponentModelId) => {
+    const view = componentViews[model];
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const centre = rect
+      ? screenToFlowPosition({
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2,
+        })
+      : { x: 0, y: 0 };
+    const stagger = (placedCount.current++ % 6) * placementStagger;
+    edit(
+      (current) =>
+        placeComponent(current, model, {
+          x: Math.round(centre.x - view.width / 2 + stagger),
+          y: Math.round(centre.y - view.height / 2 + stagger),
+        }).workspace,
+    );
+  };
+
+  const deleteSelected = () => {
+    edit((current) => {
+      let next = current;
+      for (const id of selected) {
+        next = deleteComponent(disconnect(next, id), id);
+      }
+      return next;
+    });
+    setSelected(new Set());
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <p className="m-0 rounded-panel border border-amber-lo bg-chip-amber px-4 py-2 text-[14px] text-amber-ink min-[900px]:hidden">
+        The Workspace editor works best on a larger screen.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-semibold text-[14px] text-ink-muted">Add</span>
+        {palette.map((model) => (
+          <Button key={model} onClick={() => place(model)}>
+            {componentViews[model].name}
+          </Button>
+        ))}
+        <span className="flex-1" />
+        <Button disabled={selected.size === 0} onClick={deleteSelected}>
+          Delete
+        </Button>
+        <Button variant="primary" onClick={restart}>
+          Restart
+        </Button>
+      </div>
+      <div
+        ref={canvasRef}
+        className="workspace-canvas relative min-h-[420px] flex-1 overflow-hidden rounded-panel shadow-well corner-metal well-ground [--dot-pitch:24px] [--dot-size:1.2px]"
+      >
+        <ReactFlow
+          aria-label="Workspace"
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          isValidConnection={isValidConnection}
+          connectionMode={ConnectionMode.Loose}
+          deleteKeyCode={deleteKeys}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A Guest's Workspace editor: place, move and wire Components while the Simulation runs. */
+export function WorkspaceEditor() {
+  return (
+    <ReactFlowProvider>
+      <Editor />
+    </ReactFlowProvider>
+  );
+}

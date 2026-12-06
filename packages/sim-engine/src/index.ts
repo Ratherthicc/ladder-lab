@@ -1,5 +1,6 @@
 /** Browser simulation engine. No React, DOM or network imports (ADR 0001). */
 export const SIM_ENGINE_VERSION = "0.0.0";
+export { type CatalogEntry, catalog, componentModelIds } from "./catalog";
 export type {
   ComponentAction,
   ComponentModelId,
@@ -8,7 +9,12 @@ export type {
   PortKind,
   SwitchPosition,
 } from "./component-models";
-export type { WorkspaceError, WorkspaceErrorCode } from "./errors";
+export {
+  type ParseResult,
+  parseWorkspace,
+  type WorkspaceError,
+  type WorkspaceErrorCode,
+} from "./errors";
 export type { NetSnapshot, NetState } from "./nets";
 export {
   type Coil,

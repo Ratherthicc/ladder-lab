@@ -1,0 +1,59 @@
+/** React Flow's base styles restyled for the Control Cabinet theme (ADR 0008). */
+.workspace-canvas .react-flow {
+  --xy-edge-stroke: var(--graphite);
+  --xy-edge-stroke-width: 2.5;
+  --xy-edge-stroke-selected: var(--amber-lo);
+  --xy-connectionline-stroke: var(--amber-lo);
+  --xy-connectionline-stroke-width: 2.5;
+  background: transparent;
+}
+
+.workspace-canvas .react-flow__edge-path {
+  stroke: var(--graphite);
+  stroke-width: 2.5;
+}
+
+.workspace-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--amber-lo);
+  stroke-width: 3.5;
+}
+
+.workspace-canvas .react-flow__connection-path {
+  stroke: var(--amber-lo);
+  stroke-width: 2.5;
+}
+
+.workspace-canvas .react-flow__node:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+
+.workspace-canvas .react-flow__handle.workspace-port {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--screw-rim);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 35%,
+    var(--highlight),
+    var(--screw-mid) 60%,
+    var(--screw-rim)
+  );
+  transform: translate(-50%, -50%);
+}
+
+.workspace-canvas .react-flow__handle.workspace-port:hover,
+.workspace-canvas .react-flow__handle.workspace-port.connectingto.valid {
+  background: radial-gradient(
+    circle at 35% 35%,
+    var(--highlight),
+    var(--amber) 60%,
+    var(--amber-deep)
+  );
+}
+
+.workspace-canvas .react-flow__attribution {
+  background: transparent;
+  font-size: 10px;
+}

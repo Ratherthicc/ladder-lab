@@ -1,0 +1,186 @@
+/**
+ * How each Component Model looks in the editor (ADR 0007). Port positions are plain data so a
+ * test can check them against the engine's catalog without rendering.
+ */
+import {
+  type ComponentModelId,
+  type ComponentSnapshot,
+  catalog,
+} from "@ladderlab/sim-engine";
+import type * as React from "react";
+import { PilotLight } from "@/components/ui/pilot-light";
+import { Plate } from "@/components/ui/plate";
+
+export type PortSide = "top" | "right" | "bottom" | "left";
+
+export interface PortPlacement {
+  name: string;
+  /** Centre of the Port, in px from the drawing's top-left corner. */
+  x: number;
+  y: number;
+  /** The edge a Wire leaves from. */
+  side: PortSide;
+}
+
+type SnapshotOf<Id extends ComponentModelId> = Extract<
+  ComponentSnapshot,
+  { model: Id }
+>;
+
+export interface DrawingProps<Id extends ComponentModelId> {
+  designation: string;
+  /** Missing for a moment while a newly placed Component waits for its first frame. */
+  snapshot: SnapshotOf<Id> | undefined;
+}
+
+export interface ComponentView<Id extends ComponentModelId> {
+  /** What the palette calls a Component of this Component Model. */
+  name: string;
+  width: number;
+  height: number;
+  ports: readonly PortPlacement[];
+  Drawing: (props: DrawingProps<Id>) => React.ReactNode;
+}
+
+function Housing({
+  designation,
+  className,
+  children,
+}: {
+  designation: string;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`relative flex size-full flex-col items-center rounded-[14px] border border-card-edge bg-linear-to-b from-card-top to-card-bottom shadow-card corner-metal ${className ?? ""}`}
+    >
+      <Plate size="sm" className="mt-2.5">
+        {designation}
+      </Plate>
+      {children}
+    </div>
+  );
+}
+
+function PortLabel({ port }: { port: PortPlacement }) {
+  const above = port.side === "bottom";
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute -translate-x-1/2 font-mono text-[10px] text-ink-label leading-none"
+      style={{ left: port.x, top: above ? port.y - 20 : port.y + 10 }}
+    >
+      {port.name}
+    </span>
+  );
+}
+
+const powerSupplyPorts: readonly PortPlacement[] = [
+  { name: "+24V", x: 38, y: 110, side: "bottom" },
+  { name: "0V", x: 102, y: 110, side: "bottom" },
+];
+
+const powerSupply: ComponentView<"power-supply-24v"> = {
+  name: "Power supply",
+  width: 140,
+  height: 110,
+  ports: powerSupplyPorts,
+  Drawing: ({ designation, snapshot }) => {
+    const fault = snapshot?.fault ?? false;
+    return (
+      <Housing designation={designation}>
+        <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] text-ink-label">
+          <PilotLight
+            state={fault ? "fault" : "on"}
+            size={10}
+            label={fault ? "Fault" : "Output on"}
+          />
+          {fault ? "FAULT" : "DC OK"}
+        </div>
+        <span className="mt-1 font-semibold text-[13px]">24 V DC</span>
+        {powerSupplyPorts.map((port) => (
+          <PortLabel key={port.name} port={port} />
+        ))}
+      </Housing>
+    );
+  },
+};
+
+const lampPorts: readonly PortPlacement[] = [
+  { name: "X1", x: 28, y: 0, side: "top" },
+  { name: "X2", x: 72, y: 0, side: "top" },
+];
+
+const lamp: ComponentView<"lamp"> = {
+  name: "Lamp",
+  width: 100,
+  height: 110,
+  ports: lampPorts,
+  Drawing: ({ designation, snapshot }) => {
+    const lit = snapshot?.lit ?? false;
+    return (
+      <Housing designation={designation} className="justify-end pb-3">
+        {lampPorts.map((port) => (
+          <PortLabel key={port.name} port={port} />
+        ))}
+        <PilotLight
+          state={lit ? "attention" : "off"}
+          size={40}
+          label={lit ? "Lamp lit" : "Lamp off"}
+          className={
+            lit
+              ? "shadow-[0_0_18px_6px_rgb(251_192_78/0.55),inset_0_-2px_2px_rgb(46_40_33/0.18)]"
+              : undefined
+          }
+        />
+      </Housing>
+    );
+  },
+};
+
+const portPitch = 28;
+
+/** A plain box with its Ports along the bottom, for Component Models whose view isn't drawn yet. */
+function placeholderView<Id extends ComponentModelId>(
+  id: Id,
+  name: string,
+): ComponentView<Id> {
+  const names = catalog[id].ports.map((p) => p.name);
+  const width = Math.max(120, names.length * portPitch + portPitch);
+  const height = 90;
+  const ports = names.map(
+    (portName, i): PortPlacement => ({
+      name: portName,
+      x: portPitch * (i + 1),
+      y: height,
+      side: "bottom",
+    }),
+  );
+  return {
+    name,
+    width,
+    height,
+    ports,
+    Drawing: ({ designation }) => (
+      <Housing designation={designation}>
+        <span className="mt-2 text-[12px] text-ink-muted">{name}</span>
+        {ports.map((port) => (
+          <PortLabel key={port.name} port={port} />
+        ))}
+      </Housing>
+    ),
+  };
+}
+
+/** One view per Component Model; a new Component Model fails the typecheck until it has one. */
+export const componentViews: {
+  [Id in ComponentModelId]: ComponentView<Id>;
+} = {
+  "power-supply-24v": powerSupply,
+  lamp,
+  controller: placeholderView("controller", "Controller"),
+  "push-button": placeholderView("push-button", "Push button"),
+  "push-button-nc": placeholderView("push-button-nc", "Push button (NC)"),
+  "selector-switch": placeholderView("selector-switch", "Selector switch"),
+};
