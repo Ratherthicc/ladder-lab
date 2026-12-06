@@ -9,6 +9,7 @@ import type {
 } from "@ladderlab/sim-engine";
 import { Plus, Trash2, X } from "lucide-react";
 import type * as React from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   type DownloadNote,
@@ -45,7 +46,8 @@ const noteTone: Record<DownloadNote["tone"], string> = {
   warning: "border-amber-lo bg-chip-amber text-amber-ink",
 };
 
-function AddressSelect({
+/** A typed Address with the usual ones suggested; it changes the Program on Enter or leaving the field, not on every key. */
+function AddressField({
   label,
   value,
   addresses,
@@ -56,20 +58,35 @@ function AddressSelect({
   addresses: readonly string[];
   onChange: (address: string) => void;
 }) {
-  const options = addresses.includes(value) ? addresses : [value, ...addresses];
+  const listId = useId();
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  const commit = () => {
+    const address = draft.trim();
+    if (address !== "" && address !== value) onChange(address);
+    else setDraft(value);
+  };
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="rounded-lcd border border-card-edge bg-chip-green px-1 py-0.5 font-mono text-[12px]"
-    >
-      {options.map((address) => (
-        <option key={address} value={address}>
-          {address}
-        </option>
-      ))}
-    </select>
+    <>
+      <input
+        aria-label={label}
+        list={listId}
+        value={draft}
+        spellCheck={false}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
+          if (event.key === "Escape") setDraft(value);
+        }}
+        className="nodrag w-20 rounded-lcd border border-card-edge bg-chip-green px-1.5 py-0.5 font-mono text-[12px] [&::-webkit-calendar-picker-indicator]:hidden"
+      />
+      <datalist id={listId}>
+        {addresses.map((address) => (
+          <option key={address} value={address} />
+        ))}
+      </datalist>
+    </>
   );
 }
 
@@ -91,7 +108,7 @@ function ContactCell({
     contact.contact === "normally-closed" ? "normally-open" : "normally-closed";
   return (
     <div
-      className={`flex items-center gap-1 rounded-[8px] border bg-card-top px-1.5 py-1 ${flagged ? "border-stop-red" : "border-card-edge"}`}
+      className={`flex flex-none items-center gap-1 rounded-[8px] border bg-card-top px-1.5 py-1 ${flagged ? "border-stop-red" : "border-card-edge"}`}
     >
       <button
         type="button"
@@ -104,7 +121,7 @@ function ContactCell({
       >
         {contact.contact === "normally-closed" ? "-|/|-" : "-| |-"}
       </button>
-      <AddressSelect
+      <AddressField
         label={`${name} Address`}
         value={contact.address}
         addresses={[...inputAddresses, ...outputAddresses, ...memoryAddresses]}
@@ -157,7 +174,7 @@ function SeriesView({
   notes: readonly DownloadNote[];
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-none items-center gap-1.5">
       {series.conditions.map((element, i) => {
         const at = [...path, i];
         if (element.type === "contact") {
@@ -177,7 +194,7 @@ function SeriesView({
         return (
           <div
             key={at.join(".")}
-            className="flex flex-col gap-1.5 border-graphite/50 border-x-2 px-1.5 py-1"
+            className="flex flex-none flex-col gap-1.5 border-graphite/50 border-x-2 px-1.5 py-1"
           >
             {element.conditions.map((branch, b) => (
               <SeriesView
@@ -271,7 +288,7 @@ export function ProgramEditor({
               aria-label={`Rung ${index + 1}`}
               className="flex flex-col gap-1.5 rounded-[10px] border border-card-edge bg-card-bottom p-2"
             >
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 <span className="w-6 font-mono text-[11px] text-ink-label">
                   {index + 1}
                 </span>
@@ -294,10 +311,10 @@ export function ProgramEditor({
                 )}
                 <span className="h-px min-w-4 flex-1 bg-graphite/40" />
                 <span
-                  className={`flex items-center gap-1 rounded-[8px] border bg-card-top px-1.5 py-1 ${coilFlagged ? "border-stop-red" : "border-card-edge"}`}
+                  className={`flex flex-none items-center gap-1 rounded-[8px] border bg-card-top px-1.5 py-1 ${coilFlagged ? "border-stop-red" : "border-card-edge"}`}
                 >
                   <span className="font-mono text-[13px]">-( )-</span>
-                  <AddressSelect
+                  <AddressField
                     label={`Rung ${index + 1} Coil Address`}
                     value={rung.coil.address}
                     addresses={[...outputAddresses, ...memoryAddresses]}

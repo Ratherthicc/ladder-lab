@@ -24,6 +24,11 @@ function operatingKey(event: React.KeyboardEvent): boolean {
   return true;
 }
 
+/** Operating a Component leaves the selection alone, so an open Program editor stays open while the Guest tests it. */
+function keepSelection(event: React.MouseEvent) {
+  event.stopPropagation();
+}
+
 const capColour = {
   green:
     "bg-[radial-gradient(circle_at_35%_30%,var(--start-green-hi),var(--start-green)_55%,var(--start-green-lo))]",
@@ -69,6 +74,7 @@ export function PushButtonCap({
         if (operatingKey(event)) apply(letGo(hold.current, "key"));
       }}
       onBlur={() => apply(letGo(hold.current, "key"))}
+      onClick={keepSelection}
     >
       <span
         aria-hidden="true"
@@ -100,7 +106,10 @@ export function SelectorKnob({
       aria-checked={on}
       disabled={!operate}
       className="nodrag nopan grid size-12 cursor-pointer place-items-center rounded-full border border-graphite/40 bg-linear-to-b from-plate to-graphite shadow-[0_2px_3px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
-      onClick={toggle}
+      onClick={(event) => {
+        keepSelection(event);
+        toggle();
+      }}
       onKeyDown={(event) => {
         if (operatingKey(event) && !event.repeat) toggle();
       }}
@@ -135,7 +144,10 @@ export function RunStopSwitch({
       aria-checked={running}
       disabled={!operate}
       className="nodrag nopan flex cursor-pointer items-center gap-1 rounded-[6px] border border-graphite/40 bg-plate p-0.5 font-mono text-[9px] leading-none shadow-[0_1px_2px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
-      onClick={toggle}
+      onClick={(event) => {
+        keepSelection(event);
+        toggle();
+      }}
       onKeyDown={(event) => {
         if (operatingKey(event) && !event.repeat) toggle();
       }}
