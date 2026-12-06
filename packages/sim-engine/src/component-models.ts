@@ -26,7 +26,13 @@ export interface ComponentModel<
   connections?(state: State): readonly (readonly [string, string])[];
   /** Returns the new state, or `undefined` when the Component doesn't support the action. */
   interact?(state: State, action: ComponentAction): State | undefined;
-  snapshot(netState: (port: string) => NetState, state: State): Snapshot;
+  /** Whether the Component goes into Fault, and stops driving, while it drives a shorted Net. */
+  cutsOutputOnShort?: boolean;
+  snapshot(
+    netState: (port: string) => NetState,
+    state: State,
+    fault: boolean,
+  ): Snapshot;
 }
 
 function defineModel<Snapshot extends object, State = undefined>(
@@ -41,7 +47,8 @@ export const componentModels = {
       { name: "+24V", kind: "electrical", drives: "+24V" },
       { name: "0V", kind: "electrical", drives: "0V" },
     ],
-    snapshot: () => ({}),
+    cutsOutputOnShort: true,
+    snapshot: (_netState, _state, fault) => ({ fault }),
   }),
   lamp: defineModel({
     ports: [
