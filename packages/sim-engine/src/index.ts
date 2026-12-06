@@ -12,6 +12,7 @@ export type { WorkspaceError, WorkspaceErrorCode } from "./errors";
 export type { NetSnapshot, NetState } from "./nets";
 export {
   type Coil,
+  type CoilKind,
   type Condition,
   type ContactKind,
   type Program,

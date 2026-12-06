@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-export type ContactKind = "normally-open" | "normally-closed";
+/** A rising-edge Contact is true for one Scan when its Address goes from off to on. */
+export type ContactKind = "normally-open" | "normally-closed" | "rising-edge";
 
 /** The conditions of a Rung: Contacts combined in series (AND) and in parallel (OR). */
 export type Condition =
@@ -8,8 +9,12 @@ export type Condition =
   | { type: "series"; conditions: Condition[] }
   | { type: "parallel"; conditions: Condition[] };
 
+/** Without a kind, a Coil writes the Rung's result; Set and Reset act only while it is true. */
+export type CoilKind = "set" | "reset";
+
 export interface Coil {
   address: string;
+  kind?: CoilKind;
 }
 
 export interface Rung {
@@ -35,7 +40,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({
       type: z.literal("contact"),
       address: z.string(),
-      contact: z.enum(["normally-open", "normally-closed"]),
+      contact: z.enum(["normally-open", "normally-closed", "rising-edge"]),
     }),
     z.object({
       type: z.literal("series"),
@@ -65,7 +70,10 @@ export const programSchema = z.object({
   rungs: z.array(
     z.object({
       condition: conditionSchema,
-      coil: z.object({ address: z.string() }),
+      coil: z.object({
+        address: z.string(),
+        kind: z.enum(["set", "reset"]).optional(),
+      }),
     }),
   ),
 });
@@ -108,7 +116,7 @@ export interface ScanImage {
   memory: boolean[];
 }
 
-/** Runs every Rung once against the image, in order. */
+/** Runs every Rung once against the image, in order; it keeps rising-edge Contacts' previous values between calls. */
 export type CompiledProgram = (image: ScanImage) => void;
 
 export type CompileResult =
@@ -190,28 +198,28 @@ export function compileProgram(
   ): ((image: ScanImage) => boolean) => {
     switch (condition.type) {
       case "contact": {
-        const bit = read(condition.address, [...path, "address"]);
-        return condition.contact === "normally-open"
-          ? bit
-          : (image) => !bit(image);
+        return compileContact(
+          read(condition.address, [...path, "address"]),
+          condition.contact,
+        );
       }
       case "series": {
         const parts = condition.conditions.map((c, i) =>
           compileCondition(c, [...path, "conditions", i]),
         );
-        return (image) => parts.every((part) => part(image));
+        return (image) => evaluateAll(parts, image).every(Boolean);
       }
       case "parallel": {
         const parts = condition.conditions.map((c, i) =>
           compileCondition(c, [...path, "conditions", i]),
         );
-        return (image) => parts.some((part) => part(image));
+        return (image) => evaluateAll(parts, image).some(Boolean);
       }
     }
   };
 
   const warnings: ProgramWarning[] = [];
-  const lastWriter = new Map<string, number>();
+  const lastWriter = new Map<string, { rung: number; kind?: CoilKind }>();
   const rungs = parsed.data.rungs.map((rung, i) => {
     const condition = compileCondition(rung.condition, [
       "rungs",
@@ -231,8 +239,13 @@ export function compileProgram(
       });
       return () => {};
     }
-    const earlier = lastWriter.get(address);
-    if (earlier !== undefined) {
+    const { kind } = rung.coil;
+    const earlierWriter = lastWriter.get(address);
+    const earlier = earlierWriter?.rung;
+    if (
+      earlier !== undefined &&
+      (kind === undefined || earlierWriter?.kind === undefined)
+    ) {
       warnings.push({
         code: "double-coil",
         path: coilPath,
@@ -240,9 +253,12 @@ export function compileProgram(
         message: `Rungs ${earlier + 1} and ${i + 1} both write ${address}, so Rung ${i + 1} wins`,
       });
     }
-    lastWriter.set(address, i);
+    lastWriter.set(address, { rung: i, kind });
     return (image: ScanImage) => {
-      writableBits(image, area)[index] = condition(image);
+      const result = condition(image);
+      const bits = writableBits(image, area);
+      if (kind === undefined) bits[index] = result;
+      else if (result) bits[index] = kind === "set";
     };
   });
 
@@ -254,6 +270,35 @@ export function compileProgram(
       for (const rung of rungs) rung(image);
     },
   };
+}
+
+function compileContact(
+  bit: (image: ScanImage) => boolean,
+  kind: ContactKind,
+): (image: ScanImage) => boolean {
+  switch (kind) {
+    case "normally-open":
+      return bit;
+    case "normally-closed":
+      return (image) => !bit(image);
+    case "rising-edge": {
+      let previous = false;
+      return (image) => {
+        const current = bit(image);
+        const rising = current && !previous;
+        previous = current;
+        return rising;
+      };
+    }
+  }
+}
+
+/** Evaluates every part, so a rising-edge Contact sees every Scan even when an earlier part decides the result. */
+function evaluateAll(
+  parts: ((image: ScanImage) => boolean)[],
+  image: ScanImage,
+): boolean[] {
+  return parts.map((part) => part(image));
 }
 
 function readBits(image: ScanImage, area: Area): readonly boolean[] {
