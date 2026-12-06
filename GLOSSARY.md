@@ -82,6 +82,10 @@ _Avoid_: Output, assignment, actuator
 A named location in a **Controller**'s memory, such as `%I0.0` for an input **Port**, `%Q0.0` for an output **Port** or `%M0` for an internal bit.
 _Avoid_: Variable, register, tag, pin
 
+**Timer**:
+A **Controller** block that switches its output a preset time after its input changes: on-delay turns on once the input has stayed on that long, off-delay stays on that long after the input turns off.
+_Avoid_: Delay, clock, countdown
+
 **Download**:
 Replacing the **Program** a **Controller** runs with the **Learner**'s edited version, which resets the **Controller**'s memory.
 _Avoid_: Deploy, upload, flash, apply

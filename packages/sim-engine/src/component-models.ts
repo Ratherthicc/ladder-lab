@@ -1,6 +1,8 @@
 import type { NetState, PortDrive } from "./nets";
 import {
   type CompiledProgram,
+  stoppedTimer,
+  type TimerState,
   compileProgram,
   type ProgramError,
   type ProgramWarning,
@@ -98,6 +100,8 @@ function pushButton({ closedWhilePressed }: { closedWhilePressed: boolean }) {
 const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
 const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
 const memoryBits = 256;
+const timerCount = 64;
+const scanPeriodMs = 10;
 
 export type ControllerMode = "run" | "stop";
 
@@ -106,6 +110,9 @@ interface ControllerState {
   program?: CompiledProgram;
   outputs: readonly boolean[];
   memory: readonly boolean[];
+  /** The Addresses of the Program's Timers, in the order `timers` keeps their state. */
+  timerAddresses: readonly string[];
+  timers: readonly TimerState[];
 }
 
 const outputsOff = controllerOutputs.map(() => false);
@@ -135,6 +142,8 @@ const controller = defineModel({
     mode: "run",
     outputs: outputsOff,
     memory: memoryCleared,
+    timerAddresses: [],
+    timers: [],
   } as ControllerState,
   drives: (state) =>
     controllerOutputs.flatMap((port, i) =>
@@ -145,7 +154,7 @@ const controller = defineModel({
       ? { ...state, outputs: outputsOff }
       : state,
   scan: {
-    periodMs: 10,
+    periodMs: scanPeriodMs,
     run: (netState, state) => {
       if (state.mode !== "run" || !state.program || !isPowered(netState)) {
         return state;
@@ -154,9 +163,16 @@ const controller = defineModel({
         inputs: readInputs(netState),
         outputs: [...state.outputs],
         memory: [...state.memory],
+        timers: [...state.timers],
+        periodMs: scanPeriodMs,
       };
       state.program(image);
-      return { ...state, outputs: image.outputs, memory: image.memory };
+      return {
+        ...state,
+        outputs: image.outputs,
+        memory: image.memory,
+        timers: image.timers,
+      };
     },
   },
   interact: (state, action): ControllerState | undefined => {
@@ -174,6 +190,7 @@ const controller = defineModel({
       inputs: controllerInputs.length,
       outputs: controllerOutputs.length,
       memory: memoryBits,
+      timers: timerCount,
     });
     if (!compiled.ok) return compiled;
     return {
@@ -183,6 +200,8 @@ const controller = defineModel({
         program: compiled.run,
         outputs: outputsOff,
         memory: memoryCleared,
+        timerAddresses: compiled.timers,
+        timers: compiled.timers.map(() => stoppedTimer),
       },
       warnings: compiled.warnings,
     };
@@ -192,6 +211,12 @@ const controller = defineModel({
     powered: isPowered(netState),
     inputs: readInputs(netState),
     outputs: [...state.outputs],
+    timers: Object.fromEntries(
+      state.timerAddresses.map((address, i) => [
+        address,
+        { elapsedMs: state.timers[i]?.elapsedMs ?? 0 },
+      ]),
+    ),
   }),
 });
 
