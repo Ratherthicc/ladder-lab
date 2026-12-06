@@ -2,7 +2,11 @@
  * Runs an editing session for the Workspace editor: renders its history, steps its Simulation
  * every frame and keeps the document in a WorkspaceStore.
  */
-import type { SimulationSnapshot, Workspace } from "@ladderlab/sim-engine";
+import type {
+  ComponentAction,
+  SimulationSnapshot,
+  Workspace,
+} from "@ladderlab/sim-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "@/lib/workspace/debounce";
 import { emptyWorkspace } from "@/lib/workspace/document";
@@ -44,6 +48,14 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   const [history, setHistory] = useState(session.history);
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>();
   const [loadRejection, setLoadRejection] = useState<RejectionReason>();
+
+  /** Operating a Component changes only the Simulation, never the document or its history. */
+  const operate = useCallback(
+    (componentId: string, action: ComponentAction) => {
+      session.simulation.interact(componentId, action);
+    },
+    [session],
+  );
 
   /** Loads at most once per editor, since loading a rejected document moves it aside. */
   useEffect(() => {
@@ -94,6 +106,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     workspace: history.present,
     snapshot,
     edit: session.edit,
+    operate,
     undo: session.undo,
     redo: session.redo,
     canUndo: canUndo(history),

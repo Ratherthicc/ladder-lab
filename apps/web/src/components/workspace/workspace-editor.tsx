@@ -54,8 +54,14 @@ import "./workspace-editor.css";
 
 const nodeTypes = { component: ComponentNodeView };
 
-/** The Component Models this editor offers so far; the others only have placeholder views. */
-const palette: readonly ComponentModelId[] = ["power-supply-24v", "lamp"];
+/** The Component Models this editor offers so far; the Controller only has a placeholder view. */
+const palette: readonly ComponentModelId[] = [
+  "power-supply-24v",
+  "lamp",
+  "push-button",
+  "push-button-nc",
+  "selector-switch",
+];
 
 const deleteKeys = ["Backspace", "Delete"];
 
@@ -88,6 +94,7 @@ function Editor() {
     workspace,
     snapshot,
     edit: editSimulation,
+    operate,
     undo: undoSimulation,
     redo: redoSimulation,
     canUndo,
@@ -165,10 +172,14 @@ function Editor() {
           width: view.width,
           height: view.height,
           selected: selected.has(component.id),
-          data: { model, snapshot: snapshot?.components[component.id] },
+          data: {
+            model,
+            snapshot: snapshot?.components[component.id],
+            operate,
+          },
         };
       }),
-    [workspace.components, snapshot, selected],
+    [workspace.components, snapshot, selected, operate],
   );
 
   const nets = useMemo(
