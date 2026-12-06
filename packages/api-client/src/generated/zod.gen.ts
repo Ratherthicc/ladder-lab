@@ -3,6 +3,26 @@
 import * as z from 'zod';
 
 /**
+ * CurrentAccountResponse
+ */
+export const zCurrentAccountResponse = z.object({
+    id: z.uuid(),
+    email: z.string(),
+    display_name: z.string(),
+    is_author: z.boolean(),
+    is_admin: z.boolean()
+});
+
+/**
+ * ErrorResponse
+ *
+ * FastAPI's shape for HTTPException, declared so the frontend gets a type for it.
+ */
+export const zErrorResponse = z.object({
+    detail: z.string()
+});
+
+/**
  * HealthResponse
  */
 export const zHealthResponse = z.object({
@@ -10,6 +30,81 @@ export const zHealthResponse = z.object({
 });
 
 /**
+ * SignInRequest
+ *
+ * No minimum length: a wrong password should get the same answer as any other.
+ */
+export const zSignInRequest = z.object({
+    email: z.email(),
+    password: z.string().max(128)
+});
+
+/**
+ * SignUpRequest
+ */
+export const zSignUpRequest = z.object({
+    email: z.email(),
+    password: z.string().min(10).max(128),
+    display_name: z.string().max(100).nullish()
+});
+
+/**
+ * ValidationError
+ */
+export const zValidationError = z.object({
+    loc: z.array(z.union([z.string(), z.int()])),
+    msg: z.string(),
+    type: z.string(),
+    input: z.unknown().optional(),
+    ctx: z.record(z.string(), z.unknown()).optional()
+});
+
+/**
+ * HTTPValidationError
+ */
+export const zHttpValidationError = z.object({
+    detail: z.array(zValidationError).optional()
+});
+
+/**
+ * VerifyEmailRequest
+ */
+export const zVerifyEmailRequest = z.object({
+    token: z.string().max(200)
+});
+
+/**
  * Successful Response
  */
 export const zGetHealthResponse = zHealthResponse;
+
+export const zSignUpBody = zSignUpRequest;
+
+/**
+ * Successful Response
+ */
+export const zSignUpResponse = z.void();
+
+export const zVerifyEmailBody = zVerifyEmailRequest;
+
+/**
+ * Successful Response
+ */
+export const zVerifyEmailResponse = z.void();
+
+export const zSignInBody = zSignInRequest;
+
+/**
+ * Successful Response
+ */
+export const zSignInResponse = z.void();
+
+/**
+ * Successful Response
+ */
+export const zSignOutResponse = z.void();
+
+/**
+ * Successful Response
+ */
+export const zGetCurrentAccountResponse = zCurrentAccountResponse;

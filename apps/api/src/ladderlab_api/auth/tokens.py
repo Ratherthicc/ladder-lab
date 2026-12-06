@@ -1,0 +1,13 @@
+"""Random tokens for sessions and email links. Only their hashes are stored."""
+
+import hashlib
+import secrets
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> bytes:
+    """SHA-256 is enough here: unlike passwords, 256-bit random tokens can't be guessed."""
+    return hashlib.sha256(token.encode()).digest()

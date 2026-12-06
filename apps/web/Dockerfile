@@ -12,8 +12,8 @@ COPY packages/api-client/package.json packages/api-client/
 RUN pnpm install --frozen-lockfile --filter @ladderlab/web...
 COPY apps/web apps/web
 COPY packages packages
-ARG NEXT_PUBLIC_API_URL=http://localhost:8000
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ARG API_URL=http://localhost:8000
+ENV API_URL=$API_URL
 RUN pnpm --filter @ladderlab/web build
 
 FROM node:24-alpine AS runtime

@@ -1,6 +1,10 @@
 from collections.abc import AsyncIterator
+from datetime import datetime
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
+from sqlalchemy import DateTime
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -13,7 +17,12 @@ from ladderlab_api.config import get_settings
 
 
 class Base(DeclarativeBase):
-    """Base class for all ORM models. Alembic autogenerates from Base.metadata."""
+    """Base class for all ORM models. Alembic autogenerates from Base.metadata.
+
+    Datetime columns are timezone-aware, so they compare safely with `datetime.now(UTC)`.
+    """
+
+    type_annotation_map = {datetime: DateTime(timezone=True)}
 
 
 @lru_cache
@@ -31,3 +40,6 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """FastAPI dependency yielding one session per request."""
     async with get_sessionmaker()() as session:
         yield session
+
+
+DbSession = Annotated[AsyncSession, Depends(get_session)]
