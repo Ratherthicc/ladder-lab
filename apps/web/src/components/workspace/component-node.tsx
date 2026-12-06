@@ -1,4 +1,5 @@
 import type {
+  ComponentAction,
   ComponentModelId,
   ComponentSnapshot,
 } from "@ladderlab/sim-engine";
@@ -9,6 +10,7 @@ import { type ComponentView, componentViews, type PortSide } from "./views";
 export type ComponentNodeData = {
   model: ComponentModelId;
   snapshot: ComponentSnapshot | undefined;
+  operate: (componentId: string, action: ComponentAction) => void;
 };
 
 export type ComponentNode = Node<ComponentNodeData, "component">;
@@ -30,13 +32,18 @@ export function ComponentNodeView({
   const Drawing = view.Drawing as (props: {
     designation: string;
     snapshot: ComponentSnapshot | undefined;
+    operate: (action: ComponentAction) => void;
   }) => React.ReactNode;
   return (
     <div
       className={`relative rounded-[14px] ${selected ? "outline-2 outline-amber outline-offset-3" : ""}`}
       style={{ width: view.width, height: view.height }}
     >
-      <Drawing designation={id} snapshot={data.snapshot} />
+      <Drawing
+        designation={id}
+        snapshot={data.snapshot}
+        operate={(action) => data.operate(id, action)}
+      />
       {view.ports.map((port) => (
         <Handle
           key={port.name}

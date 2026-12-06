@@ -3,6 +3,7 @@
  * test can check them against the engine's catalog without rendering.
  */
 import {
+  type ComponentAction,
   type ComponentModelId,
   type ComponentSnapshot,
   catalog,
@@ -10,6 +11,7 @@ import {
 import type * as React from "react";
 import { PilotLight } from "@/components/ui/pilot-light";
 import { Plate } from "@/components/ui/plate";
+import { PushButtonCap, SelectorKnob } from "./operator-controls";
 
 export type PortSide = "top" | "right" | "bottom" | "left";
 
@@ -31,6 +33,8 @@ export interface DrawingProps<Id extends ComponentModelId> {
   designation: string;
   /** Missing for a moment while a newly placed Component waits for its first frame. */
   snapshot: SnapshotOf<Id> | undefined;
+  /** Carries out an action on the Component in the running Simulation. */
+  operate?: (action: ComponentAction) => void;
 }
 
 export interface ComponentView<Id extends ComponentModelId> {
@@ -139,6 +143,81 @@ const lamp: ComponentView<"lamp"> = {
   },
 };
 
+const switchPorts: readonly PortPlacement[] = [
+  { name: "1", x: 28, y: 0, side: "top" },
+  { name: "2", x: 72, y: 0, side: "top" },
+];
+
+/** Both push button Component Models share one drawing, so it takes either snapshot. */
+type PushButtonDrawingProps = Omit<
+  DrawingProps<ComponentModelId>,
+  "snapshot"
+> & {
+  snapshot: { pressed: boolean } | undefined;
+};
+
+function pushButtonView<Id extends "push-button" | "push-button-nc">({
+  name,
+  contact,
+  colour,
+}: {
+  name: string;
+  contact: string;
+  colour: "green" | "red";
+}): ComponentView<Id> {
+  return {
+    name,
+    width: 100,
+    height: 110,
+    ports: switchPorts,
+    Drawing: ({ designation, snapshot, operate }: PushButtonDrawingProps) => (
+      <Housing designation={designation} className="justify-end gap-1 pb-2">
+        {switchPorts.map((port) => (
+          <PortLabel key={port.name} port={port} />
+        ))}
+        <PushButtonCap
+          label={`${designation} push button`}
+          colour={colour}
+          pressed={snapshot?.pressed ?? false}
+          operate={operate}
+        />
+        <span className="font-mono text-[10px] text-ink-label leading-none">
+          {contact}
+        </span>
+      </Housing>
+    ),
+  };
+}
+
+const selectorSwitch: ComponentView<"selector-switch"> = {
+  name: "Selector switch",
+  width: 100,
+  height: 110,
+  ports: switchPorts,
+  Drawing: ({ designation, snapshot, operate }) => {
+    const on = snapshot?.position === "on";
+    return (
+      <Housing designation={designation} className="justify-end gap-1 pb-2">
+        {switchPorts.map((port) => (
+          <PortLabel key={port.name} port={port} />
+        ))}
+        <SelectorKnob
+          label={`${designation} selector switch`}
+          on={on}
+          operate={operate}
+        />
+        <span
+          aria-hidden="true"
+          className="flex w-16 justify-between font-mono text-[10px] text-ink-label leading-none"
+        >
+          <span className={on ? undefined : "font-bold text-graphite"}>0</span>
+          <span className={on ? "font-bold text-graphite" : undefined}>1</span>
+        </span>
+      </Housing>
+    );
+  },
+};
+
 const portPitch = 28;
 
 /** A plain box with its Ports along the bottom, for Component Models whose view isn't drawn yet. */
@@ -180,7 +259,15 @@ export const componentViews: {
   "power-supply-24v": powerSupply,
   lamp,
   controller: placeholderView("controller", "Controller"),
-  "push-button": placeholderView("push-button", "Push button"),
-  "push-button-nc": placeholderView("push-button-nc", "Push button (NC)"),
-  "selector-switch": placeholderView("selector-switch", "Selector switch"),
+  "push-button": pushButtonView({
+    name: "Push button (NO)",
+    contact: "NO",
+    colour: "green",
+  }),
+  "push-button-nc": pushButtonView({
+    name: "Push button (NC)",
+    contact: "NC",
+    colour: "red",
+  }),
+  "selector-switch": selectorSwitch,
 };

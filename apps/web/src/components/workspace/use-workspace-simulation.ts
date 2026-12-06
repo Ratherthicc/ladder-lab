@@ -4,6 +4,7 @@
  * the two never disagree.
  */
 import {
+  type ComponentAction,
   createSimulation,
   type Simulation,
   type SimulationSnapshot,
@@ -81,6 +82,14 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     [commit],
   );
 
+  /** Operating a Component changes only the Simulation, never the document. */
+  const operate = useCallback(
+    (componentId: string, action: ComponentAction) => {
+      simulationRef.current?.interact(componentId, action);
+    },
+    [],
+  );
+
   const restart = useCallback(() => {
     simulationRef.current = startSimulation(workspaceRef.current);
   }, []);
@@ -139,6 +148,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     workspace,
     snapshot,
     edit,
+    operate,
     restart,
     loadRejection,
     dismissLoadRejection,
