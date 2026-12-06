@@ -1,5 +1,6 @@
 "use client";
 
+import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { useCurrentAccount } from "@/hooks/use-current-account";
@@ -11,20 +12,16 @@ export function AccountLink() {
 
   if (account) {
     return (
-      <Link href="/account" className={buttonVariants({ variant: "outline" })}>
+      <Link href="/account" className={buttonVariants()}>
         {account.display_name}
       </Link>
     );
   }
 
   return (
-    <div className="flex gap-2">
-      <Link href="/sign-in" className={buttonVariants({ variant: "ghost" })}>
-        Sign in
-      </Link>
-      <Link href="/sign-up" className={buttonVariants()}>
-        Sign up
-      </Link>
-    </div>
+    <Link href="/sign-in" className={buttonVariants()}>
+      <LogIn data-icon="inline-start" aria-hidden="true" />
+      Sign In
+    </Link>
   );
 }

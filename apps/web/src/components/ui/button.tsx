@@ -2,38 +2,39 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
+/**
+ * Cabinet push button. `primary` (Start green) is the one action a screen is for; `attention` (amber) is for Download only.
+ * Mark icons `data-icon="inline-start"` or `"inline-end"` to get their hover nudge.
+ */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  [
+    "group/button inline-flex shrink-0 cursor-pointer select-none items-center justify-center gap-2.5 whitespace-nowrap rounded-panel border corner-metal font-bold text-base leading-tight no-underline outline-none",
+    "transition-[transform,box-shadow,filter,color] duration-280 ease-[cubic-bezier(.2,.7,.2,1)] will-change-transform motion-reduce:transition-none",
+    "focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3",
+    "hover:not-disabled:brightness-104",
+    "active:not-disabled:scale-97 active:not-disabled:shadow-button-pressed active:not-disabled:brightness-94 active:not-disabled:duration-100",
+    "disabled:cursor-not-allowed disabled:border-disabled-edge disabled:bg-linear-to-b disabled:from-cabinet-floor disabled:to-disabled-bottom disabled:text-disabled-ink disabled:shadow-[inset_0_1px_0_var(--highlight)]",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:stroke-[2.2] [&_svg:not([class*='size-'])]:size-4",
+    "[&_svg]:transition-transform [&_svg]:duration-300 [&_svg]:ease-[cubic-bezier(.34,1.56,.64,1)] motion-reduce:[&_svg]:transition-none",
+    "hover:[&_svg[data-icon=inline-end]]:translate-x-1 hover:[&_svg[data-icon=inline-start]]:scale-115",
+  ],
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
-        outline:
-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        primary:
+          "border-[rgb(46_40_33/0.288)] bg-linear-to-b from-start-green-hi via-start-green via-55% to-start-green-lo text-on-start-green shadow-button-color hover:not-disabled:shadow-[inset_0_1px_0_rgb(255_255_255/0.45),inset_0_-3px_0_rgb(46_40_33/0.144),0_6px_14px_rgb(39_106_57/0.3)]",
+        attention:
+          "border-[rgb(46_40_33/0.252)] bg-linear-to-b from-amber-hi via-amber via-55% to-amber-lo text-graphite shadow-button-color hover:not-disabled:shadow-[inset_0_1px_0_rgb(255_255_255/0.45),inset_0_-3px_0_rgb(46_40_33/0.144),0_6px_14px_rgb(144_101_34/0.28)]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-        ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-        destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border-secondary-edge bg-linear-to-b from-secondary-top to-secondary-bottom text-graphite shadow-button-secondary hover:not-disabled:shadow-[inset_0_1px_0_var(--highlight),inset_0_-2px_0_rgb(46_40_33/0.043),0_6px_14px_rgb(46_40_33/0.16)]",
       },
       size: {
-        default:
-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9",
+        default: "min-h-12 px-5.5",
+        icon: "size-12 [&_svg:not([class*='size-'])]:size-4.5 [&_svg]:stroke-2",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "secondary",
       size: "default",
     },
   },
@@ -41,8 +42,8 @@ const buttonVariants = cva(
 
 function Button({
   className,
-  variant = "default",
-  size = "default",
+  variant,
+  size,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (

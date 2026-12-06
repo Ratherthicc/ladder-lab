@@ -62,7 +62,11 @@ export function SignInForm() {
             {apiErrorMessage(signIn.error)}
           </p>
         ) : null}
-        <Button type="submit" disabled={signIn.isPending || signIn.isSuccess}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={signIn.isPending || signIn.isSuccess}
+        >
           {signIn.isPending ? "Signing in…" : "Sign in"}
         </Button>
         <p className="text-center text-sm text-muted-foreground">
