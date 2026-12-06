@@ -5,6 +5,7 @@ export type {
   ComponentModelId,
   ComponentSnapshot,
   PortKind,
+  SwitchPosition,
 } from "./component-models";
 export type { WorkspaceError, WorkspaceErrorCode } from "./errors";
 export type { NetSnapshot, NetState } from "./nets";

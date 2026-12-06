@@ -273,3 +273,104 @@ describe("an interaction the Simulation can't carry out", () => {
     });
   });
 });
+
+function switchedLampSimulation(model: string) {
+  const result = createSimulation({
+    version: 1,
+    components: [
+      { id: "psu", model: "power-supply-24v", position: at },
+      { id: "switch", model, position: at },
+      { id: "lamp", model: "lamp", position: at },
+    ],
+    wires: [
+      wire("w1", ["psu", "+24V"], ["switch", "1"]),
+      wire("w2", ["switch", "2"], ["lamp", "X1"]),
+      wire("w3", ["lamp", "X2"], ["psu", "0V"]),
+    ],
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.simulation;
+}
+
+describe("a selector switch switching a lamp", () => {
+  it("keeps the lamp lit after being turned on, without further interaction", () => {
+    const simulation = switchedLampSimulation("selector-switch");
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: false,
+    });
+
+    expect(
+      simulation.interact("switch", { type: "set", position: "on" }),
+    ).toEqual({ ok: true });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+    simulation.interact("lamp", { type: "press" });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+  });
+
+  it("reports its position, which a toggle flips", () => {
+    const simulation = switchedLampSimulation("selector-switch");
+    expect(simulation.snapshot().components.switch).toEqual({
+      model: "selector-switch",
+      position: "off",
+    });
+
+    expect(simulation.interact("switch", { type: "toggle" })).toEqual({
+      ok: true,
+    });
+    expect(simulation.snapshot().components.switch).toEqual({
+      model: "selector-switch",
+      position: "on",
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+
+    simulation.interact("switch", { type: "toggle" });
+    expect(simulation.snapshot().components.switch).toEqual({
+      model: "selector-switch",
+      position: "off",
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: false,
+    });
+  });
+});
+
+describe("a normally closed push button switching a lamp", () => {
+  it("keeps the lamp lit and turns it off only while pressed", () => {
+    const simulation = switchedLampSimulation("push-button-nc");
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+
+    expect(simulation.interact("switch", { type: "press" })).toEqual({
+      ok: true,
+    });
+    expect(simulation.snapshot().components.switch).toEqual({
+      model: "push-button-nc",
+      pressed: true,
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: false,
+    });
+
+    expect(simulation.interact("switch", { type: "release" })).toEqual({
+      ok: true,
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+  });
+});

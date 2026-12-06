@@ -10,7 +10,13 @@ export interface PortDefinition {
 }
 
 /** Something a Learner does to a Component in a running Simulation. */
-export type ComponentAction = { type: "press" } | { type: "release" };
+export type ComponentAction =
+  | { type: "press" }
+  | { type: "release" }
+  | { type: "set"; position: SwitchPosition }
+  | { type: "toggle" };
+
+export type SwitchPosition = "on" | "off";
 
 /**
  * A Component Model's Ports and behavior. `State` is what changes on a Component while
@@ -35,6 +41,30 @@ function defineModel<Snapshot extends object, State = undefined>(
   return model;
 }
 
+/** A momentary push button, normally open or normally closed. */
+function pushButton({ closedWhilePressed }: { closedWhilePressed: boolean }) {
+  return defineModel({
+    ports: [
+      { name: "1", kind: "electrical" },
+      { name: "2", kind: "electrical" },
+    ],
+    initialState: { pressed: false },
+    connections: (state) =>
+      state.pressed === closedWhilePressed ? [["1", "2"]] : [],
+    interact: (_state, action) => {
+      switch (action.type) {
+        case "press":
+          return { pressed: true };
+        case "release":
+          return { pressed: false };
+        default:
+          return undefined;
+      }
+    },
+    snapshot: (_netState, state) => ({ pressed: state.pressed }),
+  });
+}
+
 export const componentModels = {
   "power-supply-24v": defineModel({
     ports: [
@@ -53,22 +83,26 @@ export const componentModels = {
       return { lit: ends.includes("+24V") && ends.includes("0V") };
     },
   }),
-  "push-button": defineModel({
+  "push-button": pushButton({ closedWhilePressed: true }),
+  "push-button-nc": pushButton({ closedWhilePressed: false }),
+  "selector-switch": defineModel({
     ports: [
       { name: "1", kind: "electrical" },
       { name: "2", kind: "electrical" },
     ],
-    initialState: { pressed: false },
-    connections: (state) => (state.pressed ? [["1", "2"]] : []),
-    interact: (_state, action) => {
+    initialState: { position: "off" },
+    connections: (state) => (state.position === "on" ? [["1", "2"]] : []),
+    interact: (state, action): { position: SwitchPosition } | undefined => {
       switch (action.type) {
-        case "press":
-          return { pressed: true };
-        case "release":
-          return { pressed: false };
+        case "set":
+          return { position: action.position };
+        case "toggle":
+          return { position: state.position === "on" ? "off" : "on" };
+        default:
+          return undefined;
       }
     },
-    snapshot: (_netState, state) => ({ pressed: state.pressed }),
+    snapshot: (_netState, state) => ({ position: state.position }),
   }),
 };
 
