@@ -3,6 +3,7 @@
 import type {
   ComponentModelId,
   NetState,
+  UpdateWorkspaceResult,
   Workspace,
 } from "@ladderlab/sim-engine";
 import {
@@ -17,6 +18,16 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/base.css";
+import { Redo2, Undo2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogActions,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
 import { faults, wireNets } from "@/lib/workspace/circuit";
@@ -24,13 +35,18 @@ import {
   connect,
   deleteComponent,
   disconnect,
+  emptyWorkspace,
   moveComponent,
   placeComponent,
 } from "@/lib/workspace/document";
 import { openGuestWorkspaceStore } from "@/lib/workspace/guest-store";
+import { historyShortcut } from "@/lib/workspace/history-shortcut";
 import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
-import { useWorkspaceSimulation } from "./use-workspace-simulation";
+import {
+  type EditMode,
+  useWorkspaceSimulation,
+} from "./use-workspace-simulation";
 import { componentViews } from "./views";
 import "./workspace-editor.css";
 
@@ -84,22 +100,48 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     snapshot,
     edit: editSimulation,
     operate,
+    undo: undoSimulation,
+    redo: redoSimulation,
+    canUndo,
+    canRedo,
     restart,
     loadRejection,
     dismissLoadRejection,
   } = useWorkspaceSimulation(openStore);
   const [rejection, setRejection] = useState<{ message: string }>();
+  const report = useCallback((result: UpdateWorkspaceResult) => {
+    if (!result.ok) {
+      setRejection({
+        message: result.errors.map((e) => e.message).join(" "),
+      });
+    }
+  }, []);
   const edit = useCallback(
-    (change: (workspace: Workspace) => Workspace) => {
-      const result = editSimulation(change);
-      if (!result.ok) {
-        setRejection({
-          message: result.errors.map((e) => e.message).join(" "),
-        });
-      }
-    },
-    [editSimulation],
+    (change: (workspace: Workspace) => Workspace, mode?: EditMode) =>
+      report(editSimulation(change, mode)),
+    [editSimulation, report],
   );
+  const undo = useCallback(
+    () => report(undoSimulation()),
+    [undoSimulation, report],
+  );
+  const redo = useCallback(
+    () => report(redoSimulation()),
+    [redoSimulation, report],
+  );
+  const clear = () => edit(emptyWorkspace);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = historyShortcut(event);
+      if (!step) return;
+      event.preventDefault();
+      if (step === "undo") undo();
+      else redo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [undo, redo]);
   useEffect(() => {
     if (rejection === undefined) return;
     const timer = setTimeout(() => setRejection(undefined), rejectionToastMs);
@@ -109,6 +151,19 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedCount = useRef(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const dragStepTaken = useRef(false);
+
+  useEffect(() => {
+    const ids = new Set([
+      ...workspace.components.map((c) => c.id),
+      ...workspace.wires.map((w) => w.id),
+    ]);
+    setSelected((current) =>
+      [...current].every((id) => ids.has(id))
+        ? current
+        : new Set([...current].filter((id) => ids.has(id))),
+    );
+  }, [workspace]);
 
   const nodes = useMemo(
     (): ComponentNode[] =>
@@ -171,6 +226,20 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<ComponentNode>) => {
+      let positioned = false;
+      let moved = false;
+      let dragging = false;
+      for (const change of changes) {
+        if (change.type !== "position") continue;
+        positioned = true;
+        moved ||= change.position !== undefined;
+        dragging ||= change.dragging === true;
+      }
+      const mode: EditMode =
+        moved && dragStepTaken.current ? "amend" : "record";
+      if (positioned) {
+        dragStepTaken.current = dragging && (moved || dragStepTaken.current);
+      }
       edit((current) => {
         let next: Workspace = current;
         for (const change of changes) {
@@ -181,7 +250,7 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
           }
         }
         return next;
-      });
+      }, mode);
       updateSelection(changes);
     },
     [edit, updateSelection],
@@ -273,9 +342,53 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
           </Button>
         ))}
         <span className="flex-1" />
+        <Button
+          size="icon"
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          disabled={!canUndo}
+          onClick={undo}
+        >
+          <Undo2 aria-hidden="true" />
+        </Button>
+        <Button
+          size="icon"
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          disabled={!canRedo}
+          onClick={redo}
+        >
+          <Redo2 aria-hidden="true" />
+        </Button>
         <Button disabled={selected.size === 0} onClick={deleteSelected}>
           Delete
         </Button>
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={<Button />}
+            disabled={
+              workspace.components.length === 0 && workspace.wires.length === 0
+            }
+          >
+            Clear
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogTitle>Clear the Workspace?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes every Component and Wire. You can bring them back
+              with Undo.
+            </AlertDialogDescription>
+            <AlertDialogActions>
+              <AlertDialogClose render={<Button />}>Cancel</AlertDialogClose>
+              <AlertDialogClose
+                render={<Button variant="attention" />}
+                onClick={clear}
+              >
+                Clear Workspace
+              </AlertDialogClose>
+            </AlertDialogActions>
+          </AlertDialogContent>
+        </AlertDialog>
         <Button variant="primary" onClick={restart}>
           Restart
         </Button>
