@@ -28,7 +28,7 @@ import {
   removeElement,
   removeRung,
   type Series,
-  setCoilAddress,
+  setCoil,
   setContact,
 } from "@/lib/workspace/program";
 
@@ -319,7 +319,7 @@ export function ProgramEditor({
                     value={rung.coil.address}
                     addresses={[...outputAddresses, ...memoryAddresses]}
                     onChange={(address) =>
-                      onChange((p) => setCoilAddress(p, index, address))
+                      onChange((p) => setCoil(p, index, { address }))
                     }
                   />
                 </span>

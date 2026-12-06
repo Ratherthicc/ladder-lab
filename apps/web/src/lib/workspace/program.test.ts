@@ -2,14 +2,20 @@ import type { Condition, Program } from "@ladderlab/sim-engine";
 import { describe, expect, it } from "vitest";
 import {
   addBranch,
+  addCounter,
   addRung,
+  addTimer,
   asSeries,
   emptyProgram,
   insertContact,
+  removeCounter,
   removeElement,
   removeRung,
-  setCoilAddress,
+  removeTimer,
+  setCoil,
   setContact,
+  setCounter,
+  setTimer,
 } from "./program";
 
 const no = (address: string): Condition => ({
@@ -80,10 +86,35 @@ describe("Rungs", () => {
         },
       ],
     };
-    expect(setCoilAddress(program, 0, "%M5").rungs[0]?.coil).toEqual({
+    expect(setCoil(program, 0, { address: "%M5" }).rungs[0]?.coil).toEqual({
       address: "%M5",
       kind: "set",
     });
+  });
+});
+
+describe("Coil kinds", () => {
+  const program: Program = {
+    rungs: [
+      {
+        condition: { type: "series", conditions: [] },
+        coil: { address: "%M0" },
+      },
+    ],
+  };
+
+  it("makes a Coil a Set Coil and keeps its Address", () => {
+    expect(setCoil(program, 0, { kind: "set" }).rungs[0]?.coil).toEqual({
+      address: "%M0",
+      kind: "set",
+    });
+  });
+
+  it("makes a Reset Coil a plain one again, leaving no kind behind", () => {
+    const reset = setCoil(program, 0, { kind: "reset" });
+    expect(setCoil(reset, 0, { kind: undefined }).rungs[0]?.coil).toStrictEqual(
+      { address: "%M0" },
+    );
   });
 });
 
@@ -202,5 +233,63 @@ describe("reading any Rung as a series", () => {
     ).toEqual(
       series(parallel(series(no("%I0.0")), series(no("%I0.1"), nc("%M0")))),
     );
+  });
+});
+
+describe("Timers", () => {
+  it("declares a one-second on-delay Timer on the first Timer Address", () => {
+    expect(addTimer(emptyProgram()).timers).toEqual([
+      { address: "%TM0", type: "on-delay", presetMs: 1000 },
+    ]);
+  });
+
+  it("declares the next Timer on the lowest Address not yet declared", () => {
+    const program: Program = {
+      rungs: [],
+      timers: [
+        { address: "%TM0", type: "on-delay", presetMs: 500 },
+        { address: "%TM2", type: "off-delay", presetMs: 500 },
+      ],
+    };
+    expect(addTimer(program).timers?.at(-1)?.address).toBe("%TM1");
+  });
+
+  it("changes a Timer's type and preset", () => {
+    const program = addTimer(emptyProgram());
+    expect(
+      setTimer(program, 0, { type: "off-delay", presetMs: 2500 }).timers,
+    ).toEqual([{ address: "%TM0", type: "off-delay", presetMs: 2500 }]);
+  });
+
+  it("removes a Timer's declaration and leaves the Rungs that use it alone", () => {
+    const program: Program = {
+      ...addTimer(addTimer(emptyProgram())),
+      rungs: [{ condition: series(no("%TM0.Q")), coil: { address: "%Q0.0" } }],
+    };
+    const removed = removeTimer(program, 0);
+    expect(removed.timers?.map((t) => t.address)).toEqual(["%TM1"]);
+    expect(removed.rungs).toEqual(program.rungs);
+  });
+});
+
+describe("Counters", () => {
+  it("declares an up Counter with a preset of 3 on the first Counter Address", () => {
+    expect(addCounter(emptyProgram()).counters).toEqual([
+      { address: "%C0", presetCount: 3 },
+    ]);
+  });
+
+  it("declares the next Counter on the lowest Address not yet declared", () => {
+    const program = addCounter(addCounter(emptyProgram()));
+    expect(
+      addCounter(removeCounter(program, 0)).counters?.map((c) => c.address),
+    ).toEqual(["%C1", "%C0"]);
+  });
+
+  it("changes a Counter's Address and preset", () => {
+    const program = addCounter(emptyProgram());
+    expect(
+      setCounter(program, 0, { address: "%C4", presetCount: 10 }).counters,
+    ).toEqual([{ address: "%C4", presetCount: 10 }]);
   });
 });
