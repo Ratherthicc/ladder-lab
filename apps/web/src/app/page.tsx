@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AccountLink } from "@/components/auth/account-link";
 import { Hero } from "@/components/landing/hero";
@@ -59,6 +60,10 @@ export default function Home() {
               <Link href="/sign-up" className={buttonVariants()}>
                 <ListIcon data-icon="inline-start" aria-hidden="true" />
                 See all Lessons
+              </Link>
+              <Link href="/workspace" className={buttonVariants()}>
+                Try it without an Account
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
               </Link>
             </div>
           </div>
