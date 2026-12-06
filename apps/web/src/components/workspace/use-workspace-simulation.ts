@@ -15,10 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce } from "@/lib/workspace/debounce";
 import { emptyWorkspace } from "@/lib/workspace/document";
 import { frameStepMs } from "@/lib/workspace/frame-step";
-import type {
-  RejectionReason,
-  WorkspaceStore,
-} from "@/lib/workspace/guest-store";
+import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 
 /** Long enough that a drag or a burst of edits is saved once, not on every frame. */
 const saveDelayMs = 500;
