@@ -3,6 +3,7 @@
  * in the document once the Simulation has accepted it, so the two never disagree.
  */
 import {
+  type ComponentAction,
   createSimulation,
   type Simulation,
   type SimulationSnapshot,
@@ -39,6 +40,14 @@ export function useWorkspaceSimulation() {
     setWorkspace(next);
   }, []);
 
+  /** Operating a Component changes only the Simulation, never the document. */
+  const operate = useCallback(
+    (componentId: string, action: ComponentAction) => {
+      simulationRef.current?.interact(componentId, action);
+    },
+    [],
+  );
+
   const restart = useCallback(() => {
     simulationRef.current = startSimulation(workspaceRef.current);
   }, []);
@@ -65,5 +74,5 @@ export function useWorkspaceSimulation() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  return { workspace, snapshot, edit, restart };
+  return { workspace, snapshot, edit, operate, restart };
 }
