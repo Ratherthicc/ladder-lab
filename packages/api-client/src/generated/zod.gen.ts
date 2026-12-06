@@ -3,6 +3,14 @@
 import * as z from 'zod';
 
 /**
+ * CreateWorkspaceRequest
+ */
+export const zCreateWorkspaceRequest = z.object({
+    name: z.string().min(1).max(100),
+    document: z.record(z.string(), z.unknown()).optional()
+});
+
+/**
  * CurrentAccountResponse
  */
 export const zCurrentAccountResponse = z.object({
@@ -49,6 +57,14 @@ export const zSignUpRequest = z.object({
 });
 
 /**
+ * UpdateWorkspaceRequest
+ */
+export const zUpdateWorkspaceRequest = z.object({
+    name: z.string().min(1).max(100).nullish(),
+    document: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
  * ValidationError
  */
 export const zValidationError = z.object({
@@ -71,6 +87,27 @@ export const zHttpValidationError = z.object({
  */
 export const zVerifyEmailRequest = z.object({
     token: z.string().max(200)
+});
+
+/**
+ * WorkspaceResponse
+ */
+export const zWorkspaceResponse = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
+    document: z.record(z.string(), z.unknown())
+});
+
+/**
+ * WorkspaceSummary
+ */
+export const zWorkspaceSummary = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
 });
 
 /**
@@ -108,3 +145,46 @@ export const zSignOutResponse = z.void();
  * Successful Response
  */
 export const zGetCurrentAccountResponse = zCurrentAccountResponse;
+
+/**
+ * Response Listworkspaces
+ *
+ * Successful Response
+ */
+export const zListWorkspacesResponse = z.array(zWorkspaceSummary);
+
+export const zCreateWorkspaceBody = zCreateWorkspaceRequest;
+
+/**
+ * Successful Response
+ */
+export const zCreateWorkspaceResponse = zWorkspaceResponse;
+
+export const zDeleteWorkspacePath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDeleteWorkspaceResponse = z.void();
+
+export const zGetWorkspacePath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zGetWorkspaceResponse = zWorkspaceResponse;
+
+export const zUpdateWorkspaceBody = zUpdateWorkspaceRequest;
+
+export const zUpdateWorkspacePath = z.object({
+    workspace_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zUpdateWorkspaceResponse = zWorkspaceResponse;
