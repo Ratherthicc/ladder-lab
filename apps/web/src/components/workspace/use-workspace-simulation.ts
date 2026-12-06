@@ -4,6 +4,7 @@
  */
 import type {
   ComponentAction,
+  DownloadResult,
   SimulationSnapshot,
   Workspace,
 } from "@ladderlab/sim-engine";
@@ -43,9 +44,24 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   sessionRef.current ??= createEditingSession(emptyWorkspace(), {
     save: saveSoon,
     onChange: (next) => setHistory(next),
+    onDownloaded: (next) => setDownloaded(next),
   });
   const session = sessionRef.current;
   const [history, setHistory] = useState(session.history);
+  const [downloaded, setDownloaded] = useState(session.downloaded);
+  const [downloadResults, setDownloadResults] = useState<
+    Readonly<Record<string, DownloadResult>>
+  >({});
+
+  /** Keeps each Controller's last Download result, so its errors stay beside the Rungs they name. */
+  const download = useCallback(
+    (controllerId: string) => {
+      const result = session.download(controllerId);
+      setDownloadResults((current) => ({ ...current, [controllerId]: result }));
+      return result;
+    },
+    [session],
+  );
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>();
   const [loadRejection, setLoadRejection] = useState<RejectionReason>();
 
@@ -56,6 +72,12 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     },
     [session],
   );
+
+  /** Notes from Downloads before a Restart describe Programs that no longer run. */
+  const restart = useCallback(() => {
+    session.restart();
+    setDownloadResults({});
+  }, [session]);
 
   /** Loads at most once per editor, since loading a rejected document moves it aside. */
   useEffect(() => {
@@ -111,7 +133,10 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     redo: session.redo,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
-    restart: session.restart,
+    restart,
+    downloaded,
+    downloadResults,
+    download,
     loadRejection,
     dismissLoadRejection,
   };

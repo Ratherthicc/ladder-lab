@@ -2,16 +2,19 @@
  * How each Component Model looks in the editor (ADR 0007). Port positions are plain data so a
  * test can check them against the engine's catalog without rendering.
  */
-import {
-  type ComponentAction,
-  type ComponentModelId,
-  type ComponentSnapshot,
-  catalog,
+import type {
+  ComponentAction,
+  ComponentModelId,
+  ComponentSnapshot,
 } from "@ladderlab/sim-engine";
 import type * as React from "react";
 import { PilotLight } from "@/components/ui/pilot-light";
 import { Plate } from "@/components/ui/plate";
-import { PushButtonCap, SelectorKnob } from "./operator-controls";
+import {
+  PushButtonCap,
+  RunStopSwitch,
+  SelectorKnob,
+} from "./operator-controls";
 
 export type PortSide = "top" | "right" | "bottom" | "left";
 
@@ -35,6 +38,8 @@ export interface DrawingProps<Id extends ComponentModelId> {
   snapshot: SnapshotOf<Id> | undefined;
   /** Carries out an action on the Component in the running Simulation. */
   operate?: (action: ComponentAction) => void;
+  /** Whether the Component's edited Program differs from the one it last accepted. */
+  programChanged?: boolean;
 }
 
 export interface ComponentView<Id extends ComponentModelId> {
@@ -220,37 +225,120 @@ const selectorSwitch: ComponentView<"selector-switch"> = {
 
 const portPitch = 28;
 
-/** A plain box with its Ports along the bottom, for Component Models whose view isn't drawn yet. */
-function placeholderView<Id extends ComponentModelId>(
-  id: Id,
-  name: string,
-): ComponentView<Id> {
-  const names = catalog[id].ports.map((p) => p.name);
-  const width = Math.max(120, names.length * portPitch + portPitch);
-  const height = 90;
-  const ports = names.map(
-    (portName, i): PortPlacement => ({
-      name: portName,
-      x: portPitch * (i + 1),
-      y: height,
+const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
+const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
+const controllerWidth = 340;
+const controllerHeight = 180;
+
+/** Supply and inputs along the top, outputs along the bottom, as on a compact Controller's terminals. */
+const controllerPorts: readonly PortPlacement[] = [
+  ...["+24V", "0V", ...controllerInputs].map(
+    (name, i): PortPlacement => ({
+      name,
+      x: portPitch * (i + 1) + (i >= 2 ? portPitch / 2 : 0),
+      y: 0,
+      side: "top",
+    }),
+  ),
+  ...controllerOutputs.map(
+    (name, i): PortPlacement => ({
+      name,
+      x: controllerWidth - portPitch * (controllerOutputs.length - i),
+      y: controllerHeight,
       side: "bottom",
     }),
+  ),
+];
+
+function IoLamps({
+  names,
+  states,
+  heading,
+}: {
+  names: readonly string[];
+  states: readonly boolean[] | undefined;
+  heading: string;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="w-4 font-mono text-[9px] text-ink-label">{heading}</span>
+      {names.map((name, i) => {
+        const on = states?.[i] ?? false;
+        return (
+          <span key={name} className="flex flex-col items-center gap-0.5">
+            <PilotLight
+              state={on ? "on" : "off"}
+              size={9}
+              label={`${name} ${on ? "on" : "off"}`}
+            />
+            <span className="font-mono text-[8px] text-ink-label leading-none">
+              {name.slice(1)}
+            </span>
+          </span>
+        );
+      })}
+    </div>
   );
-  return {
-    name,
-    width,
-    height,
-    ports,
-    Drawing: ({ designation }) => (
-      <Housing designation={designation}>
-        <span className="mt-2 text-[12px] text-ink-muted">{name}</span>
-        {ports.map((port) => (
+}
+
+const controller: ComponentView<"controller"> = {
+  name: "Controller",
+  width: controllerWidth,
+  height: controllerHeight,
+  ports: controllerPorts,
+  Drawing: ({ designation, snapshot, operate, programChanged }) => {
+    const powered = snapshot?.powered ?? false;
+    const running = (snapshot?.mode ?? "run") === "run";
+    return (
+      <Housing designation={designation} className="pt-5">
+        {controllerPorts.map((port) => (
           <PortLabel key={port.name} port={port} />
         ))}
+        <div className="mt-2 flex w-full items-center gap-3 px-4">
+          <span className="flex items-center gap-1 font-mono text-[9px] text-ink-label">
+            <PilotLight
+              state={powered ? "on" : "off"}
+              size={9}
+              label={powered ? "Powered" : "Not powered"}
+            />
+            PWR
+          </span>
+          <span className="flex items-center gap-1 font-mono text-[9px] text-ink-label">
+            <PilotLight
+              state={powered ? (running ? "on" : "attention") : "off"}
+              size={9}
+              label={running ? "Mode RUN" : "Mode STOP"}
+            />
+            {running ? "RUN" : "STOP"}
+          </span>
+          <span className="flex-1" />
+          <RunStopSwitch
+            label={`${designation} RUN/STOP switch`}
+            running={running}
+            operate={operate}
+          />
+        </div>
+        <div className="mt-2 flex w-full flex-col gap-1.5 px-4">
+          <IoLamps
+            names={controllerInputs}
+            states={snapshot?.inputs}
+            heading="I"
+          />
+          <IoLamps
+            names={controllerOutputs}
+            states={snapshot?.outputs}
+            heading="Q"
+          />
+        </div>
+        {programChanged && (
+          <span className="absolute bottom-6 left-3 rounded-[6px] border border-amber-lo bg-chip-amber px-1.5 py-0.5 text-[10px] text-amber-ink">
+            Changed, not Downloaded
+          </span>
+        )}
       </Housing>
-    ),
-  };
-}
+    );
+  },
+};
 
 /** One view per Component Model; a new Component Model fails the typecheck until it has one. */
 export const componentViews: {
@@ -258,7 +346,7 @@ export const componentViews: {
 } = {
   "power-supply-24v": powerSupply,
   lamp,
-  controller: placeholderView("controller", "Controller"),
+  controller,
   "push-button": pushButtonView({
     name: "Push button (NO)",
     contact: "NO",
