@@ -3,6 +3,7 @@ import {
   type CompiledProgram,
   compileProgram,
   type ProgramError,
+  type ProgramWarning,
 } from "./program";
 
 /** Network Ports exist only so a Wire between the two kinds can be rejected. */
@@ -54,7 +55,9 @@ export interface ComponentModel<
   download?(
     state: State,
     program: unknown,
-  ): { ok: true; state: State } | { ok: false; errors: ProgramError[] };
+  ):
+    | { ok: true; state: State; warnings: ProgramWarning[] }
+    | { ok: false; errors: ProgramError[] };
   snapshot(
     netState: (port: string) => NetState,
     state: State,
@@ -94,6 +97,7 @@ function pushButton({ closedWhilePressed }: { closedWhilePressed: boolean }) {
 
 const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
 const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
+const memoryBits = 256;
 
 export type ControllerMode = "run" | "stop";
 
@@ -101,9 +105,14 @@ interface ControllerState {
   mode: ControllerMode;
   program?: CompiledProgram;
   outputs: readonly boolean[];
+  memory: readonly boolean[];
 }
 
 const outputsOff = controllerOutputs.map(() => false);
+const memoryCleared: readonly boolean[] = Array.from(
+  { length: memoryBits },
+  () => false,
+);
 
 function isPowered(netState: (port: string) => NetState): boolean {
   return netState("+24V") === "+24V" && netState("0V") === "0V";
@@ -122,7 +131,11 @@ const controller = defineModel({
       (name): PortDefinition => ({ name, kind: "electrical" }),
     ),
   ],
-  initialState: { mode: "run", outputs: outputsOff } as ControllerState,
+  initialState: {
+    mode: "run",
+    outputs: outputsOff,
+    memory: memoryCleared,
+  } as ControllerState,
   drives: (state) =>
     controllerOutputs.flatMap((port, i) =>
       state.outputs[i] ? [[port, "+24V"] as const] : [],
@@ -140,9 +153,10 @@ const controller = defineModel({
       const image = {
         inputs: readInputs(netState),
         outputs: [...state.outputs],
+        memory: [...state.memory],
       };
       state.program(image);
-      return { ...state, outputs: image.outputs };
+      return { ...state, outputs: image.outputs, memory: image.memory };
     },
   },
   interact: (state, action): ControllerState | undefined => {
@@ -159,11 +173,18 @@ const controller = defineModel({
     const compiled = compileProgram(program, {
       inputs: controllerInputs.length,
       outputs: controllerOutputs.length,
+      memory: memoryBits,
     });
     if (!compiled.ok) return compiled;
     return {
       ok: true,
-      state: { ...state, program: compiled.run, outputs: outputsOff },
+      state: {
+        ...state,
+        program: compiled.run,
+        outputs: outputsOff,
+        memory: memoryCleared,
+      },
+      warnings: compiled.warnings,
     };
   },
   snapshot: (netState, state) => ({
