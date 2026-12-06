@@ -18,6 +18,10 @@ _Avoid_: Student, user, trainee
 A person who creates and edits **Lessons**.
 _Avoid_: Instructor, teacher, creator, editor
 
+**Guest**:
+A person using LadderLab without an **Account**, who can build and run one **Workspace** that stays on their own device.
+_Avoid_: Anonymous user, visitor, trial user
+
 **Admin**:
 A person who manages **Accounts** and decides who is an **Author**.
 _Avoid_: Moderator, superuser, staff
@@ -41,7 +45,7 @@ A connection between two **Ports**, either electrical I/O or a network link.
 _Avoid_: Cable, link, edge, connection
 
 **Workspace**:
-One **Learner**'s saveable canvas of **Components** and the **Wires** between them.
+One **Learner**'s or **Guest**'s saveable canvas of **Components** and the **Wires** between them.
 _Avoid_: Project, board, canvas, scene
 
 ### Running a setup
