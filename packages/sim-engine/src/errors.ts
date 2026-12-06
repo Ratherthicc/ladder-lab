@@ -17,6 +17,7 @@ export type WorkspaceErrorCode =
   | "unknown-component-model"
   | "unknown-component"
   | "unknown-port"
+  | "program-not-supported"
   | "incompatible-ports";
 
 /** One problem in a Workspace document; `path` points into the document. */
@@ -87,7 +88,15 @@ function checkReferences(workspace: Workspace): WorkspaceError[] {
       });
       return;
     }
-    models.set(component.id, componentModels[component.model]);
+    const model: ComponentModel = componentModels[component.model];
+    models.set(component.id, model);
+    if (component.program && !model.download) {
+      errors.push({
+        code: "program-not-supported",
+        path: ["components", index, "program"],
+        message: `Component "${component.id}" does not run a Program`,
+      });
+    }
   });
 
   const wireIds = new Set<string>();

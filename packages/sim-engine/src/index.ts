@@ -4,14 +4,28 @@ export type {
   ComponentAction,
   ComponentModelId,
   ComponentSnapshot,
+  ControllerMode,
   PortKind,
   SwitchPosition,
 } from "./component-models";
 export type { WorkspaceError, WorkspaceErrorCode } from "./errors";
 export type { NetSnapshot, NetState } from "./nets";
 export {
+  type Coil,
+  type Condition,
+  type ContactKind,
+  type Program,
+  type ProgramError,
+  type ProgramErrorCode,
+  programSchema,
+  type Rung,
+} from "./program";
+export {
   type CreateSimulationResult,
   createSimulation,
+  type DownloadError,
+  type DownloadErrorCode,
+  type DownloadResult,
   type InteractionError,
   type InteractionErrorCode,
   type InteractResult,

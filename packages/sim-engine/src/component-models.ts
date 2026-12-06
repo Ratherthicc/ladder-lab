@@ -1,4 +1,9 @@
 import type { NetState, PortDrive } from "./nets";
+import {
+  type CompiledProgram,
+  compileProgram,
+  type ProgramError,
+} from "./program";
 
 /** Network Ports exist only so a Wire between the two kinds can be rejected. */
 export type PortKind = "electrical" | "network";
@@ -14,7 +19,9 @@ export type ComponentAction =
   | { type: "press" }
   | { type: "release" }
   | { type: "set"; position: SwitchPosition }
-  | { type: "toggle" };
+  | { type: "toggle" }
+  | { type: "run" }
+  | { type: "stop" };
 
 export type SwitchPosition = "on" | "off";
 
@@ -34,6 +41,20 @@ export interface ComponentModel<
   interact?(state: State, action: ComponentAction): State | undefined;
   /** Whether the Component goes into Fault, and stops driving, while it drives a shorted Net. */
   cutsOutputOnShort?: boolean;
+  /** Potentials the Component drives depending on its state, on top of its Ports' fixed `drives`. */
+  drives?(state: State): readonly (readonly [string, PortDrive])[];
+  /** Runs after the Nets resolve; a state that isn't `===` the old one makes them resolve again. */
+  settle?(netState: (port: string) => NetState, state: State): State;
+  /** Makes the Component Scan every `periodMs` of simulated time. */
+  scan?: {
+    periodMs: number;
+    run(netState: (port: string) => NetState, state: State): State;
+  };
+  /** Present on Components that run a Program; replaces it in one go or changes nothing. */
+  download?(
+    state: State,
+    program: unknown,
+  ): { ok: true; state: State } | { ok: false; errors: ProgramError[] };
   snapshot(
     netState: (port: string) => NetState,
     state: State,
@@ -71,7 +92,90 @@ function pushButton({ closedWhilePressed }: { closedWhilePressed: boolean }) {
   });
 }
 
+const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
+const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
+
+export type ControllerMode = "run" | "stop";
+
+interface ControllerState {
+  mode: ControllerMode;
+  program?: CompiledProgram;
+  outputs: readonly boolean[];
+}
+
+const outputsOff = controllerOutputs.map(() => false);
+
+function isPowered(netState: (port: string) => NetState): boolean {
+  return netState("+24V") === "+24V" && netState("0V") === "0V";
+}
+
+function readInputs(netState: (port: string) => NetState): boolean[] {
+  const powered = isPowered(netState);
+  return controllerInputs.map((port) => powered && netState(port) === "+24V");
+}
+
+const controller = defineModel({
+  ports: [
+    { name: "+24V", kind: "electrical" },
+    { name: "0V", kind: "electrical" },
+    ...[...controllerInputs, ...controllerOutputs].map(
+      (name): PortDefinition => ({ name, kind: "electrical" }),
+    ),
+  ],
+  initialState: { mode: "run", outputs: outputsOff } as ControllerState,
+  drives: (state) =>
+    controllerOutputs.flatMap((port, i) =>
+      state.outputs[i] ? [[port, "+24V"] as const] : [],
+    ),
+  settle: (netState, state) =>
+    state.outputs.includes(true) && !isPowered(netState)
+      ? { ...state, outputs: outputsOff }
+      : state,
+  scan: {
+    periodMs: 10,
+    run: (netState, state) => {
+      if (state.mode !== "run" || !state.program || !isPowered(netState)) {
+        return state;
+      }
+      const image = {
+        inputs: readInputs(netState),
+        outputs: [...state.outputs],
+      };
+      state.program(image);
+      return { ...state, outputs: image.outputs };
+    },
+  },
+  interact: (state, action): ControllerState | undefined => {
+    switch (action.type) {
+      case "run":
+        return { ...state, mode: "run" };
+      case "stop":
+        return { ...state, mode: "stop", outputs: outputsOff };
+      default:
+        return undefined;
+    }
+  },
+  download: (state, program) => {
+    const compiled = compileProgram(program, {
+      inputs: controllerInputs.length,
+      outputs: controllerOutputs.length,
+    });
+    if (!compiled.ok) return compiled;
+    return {
+      ok: true,
+      state: { ...state, program: compiled.run, outputs: outputsOff },
+    };
+  },
+  snapshot: (netState, state) => ({
+    mode: state.mode,
+    powered: isPowered(netState),
+    inputs: readInputs(netState),
+    outputs: [...state.outputs],
+  }),
+});
+
 export const componentModels = {
+  controller,
   "power-supply-24v": defineModel({
     ports: [
       { name: "+24V", kind: "electrical", drives: "+24V" },
