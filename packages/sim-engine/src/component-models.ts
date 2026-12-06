@@ -1,6 +1,8 @@
 import type { NetState, PortDrive } from "./nets";
 import {
   type CompiledProgram,
+  type CounterState,
+  clearedCounter,
   compileProgram,
   type ProgramError,
   type ProgramWarning,
@@ -101,6 +103,7 @@ const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
 const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
 const memoryBits = 256;
 const timerCount = 64;
+const counterCount = 64;
 const scanPeriodMs = 10;
 
 export type ControllerMode = "run" | "stop";
@@ -113,6 +116,9 @@ interface ControllerState {
   /** The Addresses of the Program's Timers, in the order `timers` keeps their state. */
   timerAddresses: readonly string[];
   timers: readonly TimerState[];
+  /** The Addresses of the Program's Counters, in the order `counters` keeps their state. */
+  counterAddresses: readonly string[];
+  counters: readonly CounterState[];
 }
 
 const outputsOff = controllerOutputs.map(() => false);
@@ -144,6 +150,8 @@ const controller = defineModel({
     memory: memoryCleared,
     timerAddresses: [],
     timers: [],
+    counterAddresses: [],
+    counters: [],
   } as ControllerState,
   drives: (state) =>
     controllerOutputs.flatMap((port, i) =>
@@ -164,6 +172,7 @@ const controller = defineModel({
         outputs: [...state.outputs],
         memory: [...state.memory],
         timers: [...state.timers],
+        counters: [...state.counters],
         periodMs: scanPeriodMs,
       };
       state.program(image);
@@ -172,6 +181,7 @@ const controller = defineModel({
         outputs: image.outputs,
         memory: image.memory,
         timers: image.timers,
+        counters: image.counters,
       };
     },
   },
@@ -191,6 +201,7 @@ const controller = defineModel({
       outputs: controllerOutputs.length,
       memory: memoryBits,
       timers: timerCount,
+      counters: counterCount,
     });
     if (!compiled.ok) return compiled;
     return {
@@ -202,6 +213,8 @@ const controller = defineModel({
         memory: memoryCleared,
         timerAddresses: compiled.timers,
         timers: compiled.timers.map(() => stoppedTimer),
+        counterAddresses: compiled.counters,
+        counters: compiled.counters.map(() => clearedCounter),
       },
       warnings: compiled.warnings,
     };
@@ -215,6 +228,12 @@ const controller = defineModel({
       state.timerAddresses.map((address, i) => [
         address,
         { elapsedMs: state.timers[i]?.elapsedMs ?? 0 },
+      ]),
+    ),
+    counters: Object.fromEntries(
+      state.counterAddresses.map((address, i) => [
+        address,
+        { count: state.counters[i]?.count ?? 0 },
       ]),
     ),
   }),

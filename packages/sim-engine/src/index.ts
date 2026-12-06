@@ -15,6 +15,7 @@ export {
   type CoilKind,
   type Condition,
   type ContactKind,
+  type CounterDeclaration,
   type Program,
   type ProgramError,
   type ProgramErrorCode,
