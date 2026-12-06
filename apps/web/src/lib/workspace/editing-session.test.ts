@@ -1,6 +1,11 @@
-import type { Workspace } from "@ladderlab/sim-engine";
+import type { Program, Workspace } from "@ladderlab/sim-engine";
 import { describe, expect, it } from "vitest";
-import { emptyWorkspace, placeComponent } from "./document";
+import {
+  deleteComponent,
+  emptyWorkspace,
+  placeComponent,
+  setProgram,
+} from "./document";
 import { createEditingSession } from "./editing-session";
 
 function sessionSavingTo(saved: Workspace[]) {
@@ -65,5 +70,83 @@ describe("an editing session", () => {
 
     expect(session.load(emptyWorkspace())).toBe(false);
     expect(session.history).toBe(edited);
+  });
+});
+
+const lampOnButton: Program = {
+  rungs: [
+    {
+      condition: {
+        type: "series",
+        conditions: [
+          { type: "contact", address: "%I0.0", contact: "normally-open" },
+        ],
+      },
+      coil: { address: "%Q0.0" },
+    },
+  ],
+};
+
+const controllerWith = (program?: Program): Workspace => ({
+  version: 1,
+  components: [
+    {
+      id: "K1",
+      model: "controller",
+      position: { x: 0, y: 0 },
+      ...(program && { program }),
+    },
+  ],
+  wires: [],
+});
+
+describe("Downloads in an editing session", () => {
+  it("Downloads each Controller's saved Program when it starts", () => {
+    const session = createEditingSession(controllerWith(lampOnButton), {
+      save: () => {},
+    });
+
+    expect(session.downloaded).toEqual({ K1: lampOnButton });
+  });
+
+  it("runs an edited Program only once it is Downloaded, without saving or recording it", () => {
+    const saved: Workspace[] = [];
+    const session = createEditingSession(controllerWith(), {
+      save: (workspace) => saved.push(workspace),
+    });
+    session.edit((workspace) => setProgram(workspace, "K1", lampOnButton));
+    expect(session.downloaded).toEqual({});
+    const history = session.history;
+
+    expect(session.download("K1").ok).toBe(true);
+    expect(session.downloaded).toEqual({ K1: lampOnButton });
+    expect(session.history).toBe(history);
+    expect(saved).toHaveLength(1);
+  });
+
+  it("Downloads the saved Programs again on a Restart", () => {
+    const session = createEditingSession(controllerWith(), { save: () => {} });
+    session.edit((workspace) => setProgram(workspace, "K1", lampOnButton));
+
+    session.restart();
+    expect(session.downloaded).toEqual({ K1: lampOnButton });
+  });
+
+  it("Downloads the saved Programs of a loaded document", () => {
+    const session = createEditingSession(emptyWorkspace(), { save: () => {} });
+
+    session.load(controllerWith(lampOnButton));
+    expect(session.downloaded).toEqual({ K1: lampOnButton });
+  });
+
+  it("forgets the Download of a Controller an edit removes", () => {
+    const session = createEditingSession(controllerWith(lampOnButton), {
+      save: () => {},
+    });
+
+    session.edit((workspace) => deleteComponent(workspace, "K1"));
+    expect(session.downloaded).toEqual({});
+    session.undo();
+    expect(session.downloaded).toEqual({});
   });
 });
