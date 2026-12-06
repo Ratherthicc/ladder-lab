@@ -6,6 +6,7 @@ import {
   createSimulation,
   type Simulation,
   type SimulationSnapshot,
+  type UpdateWorkspaceResult,
   type Workspace,
 } from "@ladderlab/sim-engine";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,15 +30,23 @@ export function useWorkspaceSimulation() {
   const simulationRef = useRef<Simulation | null>(null);
   simulationRef.current ??= startSimulation(workspace);
 
-  /** Applies an edit to the latest document, so several edits in one event don't race. */
-  const edit = useCallback((change: (workspace: Workspace) => Workspace) => {
-    const next = change(workspaceRef.current);
-    if (next === workspaceRef.current) return;
-    const simulation = simulationRef.current;
-    if (!simulation?.updateWorkspace(next).ok) return;
-    workspaceRef.current = next;
-    setWorkspace(next);
-  }, []);
+  /**
+   * Applies an edit to the latest document, so several edits in one event don't race. A rejected
+   * edit is rolled back: the previous document stays and the rejection is returned.
+   */
+  const edit = useCallback(
+    (change: (workspace: Workspace) => Workspace): UpdateWorkspaceResult => {
+      const next = change(workspaceRef.current);
+      const simulation = simulationRef.current;
+      if (next === workspaceRef.current || !simulation) return { ok: true };
+      const result = simulation.updateWorkspace(next);
+      if (!result.ok) return result;
+      workspaceRef.current = next;
+      setWorkspace(next);
+      return result;
+    },
+    [],
+  );
 
   const restart = useCallback(() => {
     simulationRef.current = startSimulation(workspaceRef.current);
