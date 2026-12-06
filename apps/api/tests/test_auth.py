@@ -122,13 +122,14 @@ async def test_expired_session_is_rejected(signed_in_client: AsyncClient, db: As
 
 
 async def test_session_is_extended_while_in_use(
-    signed_in_client: AsyncClient, db: AsyncSession
+    signed_in_client: AsyncClient, db: AsyncSession, account: Account
 ) -> None:
+    """Scoped to this Account: the `test` branch may hold committed sessions from other runs."""
     two_days_ago = datetime.now(UTC) - timedelta(days=2)
     await db.execute(
-        update(AccountSession).values(
-            last_used_at=two_days_ago, expires_at=two_days_ago + timedelta(days=30)
-        )
+        update(AccountSession)
+        .where(AccountSession.account_id == account.id)
+        .values(last_used_at=two_days_ago, expires_at=two_days_ago + timedelta(days=30))
     )
     await db.commit()
 
@@ -136,7 +137,11 @@ async def test_session_is_extended_while_in_use(
 
     assert response.status_code == 200
     assert SESSION_COOKIE in response.headers["set-cookie"]
-    session = await db.scalar(select(AccountSession).execution_options(populate_existing=True))
+    session = await db.scalar(
+        select(AccountSession)
+        .where(AccountSession.account_id == account.id)
+        .execution_options(populate_existing=True)
+    )
     assert session is not None
     assert session.expires_at > datetime.now(UTC) + timedelta(days=29)
 
