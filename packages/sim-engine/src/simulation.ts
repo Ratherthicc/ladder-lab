@@ -59,7 +59,16 @@ export interface Simulation {
   step(dtMs: number): void;
   /** Replaces a Controller's Program, or changes nothing and returns every error. */
   download(controllerId: string, program: Program): DownloadResult;
+  /**
+   * Switches to an edited Workspace without restarting. Components that keep their id and
+   * Component Model keep their state; a changed Program only runs once Downloaded.
+   */
+  updateWorkspace(document: unknown): UpdateWorkspaceResult;
 }
+
+export type UpdateWorkspaceResult =
+  | { ok: true }
+  | { ok: false; errors: WorkspaceError[] };
 
 export type CreateSimulationResult =
   | { ok: true; simulation: Simulation }
@@ -82,24 +91,40 @@ interface PlacedComponent {
 }
 
 class WorkspaceSimulation implements Simulation {
-  readonly #components: PlacedComponent[];
-  readonly #wires: readonly Connection[];
+  #components: PlacedComponent[] = [];
+  #wires: readonly Connection[] = [];
   #nets: NetSnapshot[] = [];
   #netByPort = new Map<string, NetSnapshot>();
   #faulted: ReadonlySet<string> = new Set();
   #time = 0;
 
   constructor(workspace: Workspace) {
+    this.#load(workspace);
+  }
+
+  updateWorkspace(document: unknown): UpdateWorkspaceResult {
+    const parsed = parseWorkspace(document);
+    if (!parsed.ok) return parsed;
+    this.#load(parsed.workspace);
+    return { ok: true };
+  }
+
+  #load(workspace: Workspace): void {
+    const existing = new Map(this.#components.map((c) => [c.id, c]));
     this.#components = workspace.components.flatMap((component) => {
       if (!isComponentModelId(component.model)) return [];
+      const kept = existing.get(component.id);
+      if (kept?.modelId === component.model) return [kept];
       const model: ComponentModel = componentModels[component.model];
+      const periodMs = model.scan?.periodMs;
       return [
         {
           id: component.id,
           modelId: component.model,
           model,
           state: model.initialState,
-          nextScanAt: model.scan?.periodMs,
+          nextScanAt:
+            periodMs === undefined ? undefined : this.#time + periodMs,
         },
       ];
     });

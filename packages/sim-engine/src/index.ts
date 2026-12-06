@@ -31,6 +31,7 @@ export {
   type InteractResult,
   type Simulation,
   type SimulationSnapshot,
+  type UpdateWorkspaceResult,
 } from "./simulation";
 export {
   type PortRef,
