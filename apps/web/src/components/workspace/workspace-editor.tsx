@@ -38,11 +38,15 @@ import {
   emptyWorkspace,
   moveComponent,
   placeComponent,
+  setProgram,
 } from "@/lib/workspace/document";
+import { isChanged } from "@/lib/workspace/download";
 import { openGuestWorkspaceStore } from "@/lib/workspace/guest-store";
 import { historyShortcut } from "@/lib/workspace/history-shortcut";
+import { emptyProgram } from "@/lib/workspace/program";
 import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
+import { ProgramEditor } from "./program-editor";
 import {
   type EditMode,
   useWorkspaceSimulation,
@@ -52,9 +56,9 @@ import "./workspace-editor.css";
 
 const nodeTypes = { component: ComponentNodeView };
 
-/** The Component Models this editor offers so far; the Controller only has a placeholder view. */
 const palette: readonly ComponentModelId[] = [
   "power-supply-24v",
+  "controller",
   "lamp",
   "push-button",
   "push-button-nc",
@@ -105,6 +109,9 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     canUndo,
     canRedo,
     restart,
+    downloaded,
+    downloadResults,
+    download,
     loadRejection,
     dismissLoadRejection,
   } = useWorkspaceSimulation(openStore);
@@ -181,10 +188,18 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
             model,
             snapshot: snapshot?.components[component.id],
             operate,
+            programChanged: isChanged(
+              component.program,
+              downloaded[component.id],
+            ),
           },
         };
       }),
-    [workspace.components, snapshot, selected, operate],
+    [workspace.components, snapshot, selected, operate, downloaded],
+  );
+
+  const selectedController = workspace.components.find(
+    (c) => c.model === "controller" && selected.has(c.id),
   );
 
   const nets = useMemo(
@@ -393,56 +408,84 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
           Restart
         </Button>
       </div>
-      <div
-        ref={canvasRef}
-        className="workspace-canvas relative min-h-[420px] flex-1 overflow-hidden rounded-panel shadow-well corner-metal well-ground [--dot-pitch:24px] [--dot-size:1.2px]"
-      >
-        <ReactFlow
-          aria-label="Workspace"
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          isValidConnection={isValidConnection}
-          connectionMode={ConnectionMode.Loose}
-          deleteKeyCode={deleteKeys}
-        />
-        {(faulted.length > 0 ||
-          rejection !== undefined ||
-          loadRejection !== undefined) && (
-          <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
-            {loadRejection !== undefined && (
-              <Toast
-                tone="fault"
-                title="Your saved Workspace couldn't be opened"
-                className="pointer-events-auto"
-                onDismiss={dismissLoadRejection}
-              >
-                {rejectionDetail[loadRejection]}
-              </Toast>
-            )}
-            {faulted.map((fault) => (
-              <Toast
-                key={fault.component}
-                tone="fault"
-                title={`${fault.component} is in Fault`}
-                className="pointer-events-auto"
-              >
-                {fault.explanation}
-              </Toast>
-            ))}
-            {rejection !== undefined && (
-              <Toast
-                tone="fault"
-                title="That change was undone"
-                className="pointer-events-auto"
-                onDismiss={() => setRejection(undefined)}
-              >
-                {rejection.message}
-              </Toast>
-            )}
+      <div className="flex min-h-0 flex-1 gap-3">
+        <div
+          ref={canvasRef}
+          className="workspace-canvas relative min-h-[420px] flex-1 overflow-hidden rounded-panel shadow-well corner-metal well-ground [--dot-pitch:24px] [--dot-size:1.2px]"
+        >
+          <ReactFlow
+            aria-label="Workspace"
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            connectionMode={ConnectionMode.Loose}
+            deleteKeyCode={deleteKeys}
+          />
+          {(faulted.length > 0 ||
+            rejection !== undefined ||
+            loadRejection !== undefined) && (
+            <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
+              {loadRejection !== undefined && (
+                <Toast
+                  tone="fault"
+                  title="Your saved Workspace couldn't be opened"
+                  className="pointer-events-auto"
+                  onDismiss={dismissLoadRejection}
+                >
+                  {rejectionDetail[loadRejection]}
+                </Toast>
+              )}
+              {faulted.map((fault) => (
+                <Toast
+                  key={fault.component}
+                  tone="fault"
+                  title={`${fault.component} is in Fault`}
+                  className="pointer-events-auto"
+                >
+                  {fault.explanation}
+                </Toast>
+              ))}
+              {rejection !== undefined && (
+                <Toast
+                  tone="fault"
+                  title="That change was undone"
+                  className="pointer-events-auto"
+                  onDismiss={() => setRejection(undefined)}
+                >
+                  {rejection.message}
+                </Toast>
+              )}
+            </div>
+          )}
+        </div>
+        {selectedController && (
+          <div className="flex w-[min(460px,45%)] min-w-80 flex-col">
+            <ProgramEditor
+              controllerId={selectedController.id}
+              program={selectedController.program}
+              changed={isChanged(
+                selectedController.program,
+                downloaded[selectedController.id],
+              )}
+              result={downloadResults[selectedController.id]}
+              onChange={(change) =>
+                edit((current) => {
+                  const controller = current.components.find(
+                    (c) => c.id === selectedController.id,
+                  );
+                  return setProgram(
+                    current,
+                    selectedController.id,
+                    change(controller?.program ?? emptyProgram()),
+                  );
+                })
+              }
+              onDownload={() => download(selectedController.id)}
+            />
           </div>
         )}
       </div>

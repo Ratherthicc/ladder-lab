@@ -5,10 +5,17 @@
  */
 import {
   createSimulation,
+  type DownloadResult,
   type Simulation,
   type UpdateWorkspaceResult,
   type Workspace,
 } from "@ladderlab/sim-engine";
+import {
+  type Downloaded,
+  download,
+  downloadSaved,
+  keepPresent,
+} from "./downloads";
 import {
   amend,
   createHistory,
@@ -24,6 +31,7 @@ export type EditMode = "record" | "amend";
 export type EditingSessionOptions = {
   save: (workspace: Workspace) => void;
   onChange?: (history: History) => void;
+  onDownloaded?: (downloaded: Downloaded) => void;
 };
 
 function startSimulation(workspace: Workspace): Simulation {
@@ -38,11 +46,18 @@ function startSimulation(workspace: Workspace): Simulation {
 
 export function createEditingSession(
   initial: Workspace,
-  { save, onChange }: EditingSessionOptions,
+  { save, onChange, onDownloaded }: EditingSessionOptions,
 ) {
   let history = createHistory(initial);
   let simulation = startSimulation(initial);
+  let downloaded = downloadSaved(simulation, initial);
   let edited = false;
+
+  const setDownloaded = (next: Downloaded) => {
+    if (next === downloaded) return;
+    downloaded = next;
+    onDownloaded?.(downloaded);
+  };
 
   const commit = (next: History): UpdateWorkspaceResult => {
     if (next.present === history.present) return { ok: true };
@@ -51,6 +66,7 @@ export function createEditingSession(
     history = next;
     edited = true;
     onChange?.(history);
+    setDownloaded(keepPresent(downloaded, history.present));
     save(history.present);
     return result;
   };
@@ -61,6 +77,9 @@ export function createEditingSession(
     },
     get simulation() {
       return simulation;
+    },
+    get downloaded(): Downloaded {
+      return downloaded;
     },
 
     /** Applies `change` to the latest document, so several edits in one event don't race. */
@@ -76,8 +95,21 @@ export function createEditingSession(
     undo: () => commit(undo(history)),
     redo: () => commit(redo(history)),
 
+    /** Sends a Controller's edited Program to the Simulation; it changes neither the document nor its history. */
+    download(controllerId: string): DownloadResult {
+      const sent = download(
+        simulation,
+        history.present,
+        controllerId,
+        downloaded,
+      );
+      setDownloaded(sent.downloaded);
+      return sent.result;
+    },
+
     restart() {
       simulation = startSimulation(history.present);
+      setDownloaded(downloadSaved(simulation, history.present));
     },
 
     /** Takes over a stored document, unless the Guest has already started editing this one. */
@@ -86,6 +118,7 @@ export function createEditingSession(
       simulation = startSimulation(workspace);
       history = createHistory(workspace);
       onChange?.(history);
+      setDownloaded(downloadSaved(simulation, workspace));
       return true;
     },
   };

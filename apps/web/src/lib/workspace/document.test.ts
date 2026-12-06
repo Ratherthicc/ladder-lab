@@ -6,6 +6,7 @@ import {
   emptyWorkspace,
   moveComponent,
   placeComponent,
+  setProgram,
 } from "./document";
 
 const at = { x: 0, y: 0 };
@@ -213,5 +214,33 @@ describe("removing", () => {
     const workspace = deleteComponent(wired, "H1");
     expect(workspace.components.map((c) => c.id)).toEqual(["PS1", "H2"]);
     expect(workspace.wires.map((w) => w.id)).toEqual(["W2"]);
+  });
+});
+
+describe("Programs", () => {
+  const program = {
+    rungs: [
+      {
+        condition: {
+          type: "series" as const,
+          conditions: [
+            {
+              type: "contact" as const,
+              address: "%I0.0",
+              contact: "normally-open" as const,
+            },
+          ],
+        },
+        coil: { address: "%Q0.0" },
+      },
+    ],
+  };
+
+  it("stores the edited Program on its Controller only", () => {
+    const workspace = setProgram(placed("controller", "lamp"), "K1", program);
+    expect(workspace.components).toEqual([
+      { id: "K1", model: "controller", position: at, program },
+      { id: "H1", model: "lamp", position: at },
+    ]);
   });
 });
