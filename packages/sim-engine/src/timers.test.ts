@@ -223,6 +223,7 @@ describe("timer declarations", () => {
         { condition: contact("%TM1.Q"), coil: { address: "%Q0.0" } },
         { condition: contact("%TM0"), coil: { address: "%Q0.1" } },
         { condition: contact("%I0.0"), coil: { address: "%TM0.Q" } },
+        { condition: contact("%I0.0"), coil: { address: "%TM0", kind: "set" } },
       ],
     });
     expect(result).toEqual({
@@ -251,6 +252,10 @@ describe("timer declarations", () => {
         expect.objectContaining({
           code: "coil-writes-timer-output",
           path: ["rungs", 2, "coil", "address"],
+        }),
+        expect.objectContaining({
+          code: "timer-coil-kind",
+          path: ["rungs", 3, "coil", "kind"],
         }),
       ],
     });

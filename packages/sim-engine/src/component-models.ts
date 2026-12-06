@@ -1,11 +1,11 @@
 import type { NetState, PortDrive } from "./nets";
 import {
   type CompiledProgram,
-  stoppedTimer,
-  type TimerState,
   compileProgram,
   type ProgramError,
   type ProgramWarning,
+  stoppedTimer,
+  type TimerState,
 } from "./program";
 
 /** Network Ports exist only so a Wire between the two kinds can be rejected. */
