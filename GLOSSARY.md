@@ -4,6 +4,24 @@ A web platform for learning industrial automation (PLCs, HMIs, field wiring) by 
 
 ## Language
 
+### People
+
+**Account**:
+A person's sign-in identity in LadderLab, which acts as a **Learner**, an **Author** or an **Admin**.
+_Avoid_: User, profile, member
+
+**Learner**:
+A person who builds **Workspaces** and works through **Lessons**.
+_Avoid_: Student, user, trainee
+
+**Author**:
+A person who creates and edits **Lessons**.
+_Avoid_: Instructor, teacher, creator, editor
+
+**Admin**:
+A person who manages **Accounts** and decides who is an **Author**.
+_Avoid_: Moderator, superuser, staff
+
 ### Building a setup
 
 **Component**:
@@ -23,7 +41,7 @@ A connection between two **Ports**, either electrical I/O or a network link.
 _Avoid_: Cable, link, edge, connection
 
 **Workspace**:
-One learner's saveable canvas of **Components** and the **Wires** between them.
+One **Learner**'s saveable canvas of **Components** and the **Wires** between them.
 _Avoid_: Project, board, canvas, scene
 
 ### Learning
