@@ -59,16 +59,20 @@ const inputAddresses = Array.from({ length: 8 }, (_, i) => `%I0.${i}`);
 const outputAddresses = Array.from({ length: 4 }, (_, i) => `%Q0.${i}`);
 const memoryAddresses = Array.from({ length: 8 }, (_, i) => `%M${i}`);
 
-const contactKinds: { kind: ContactKind; label: string }[] = [
-  { kind: "normally-open", label: "-| |- normally open" },
-  { kind: "normally-closed", label: "-|/|- normally closed" },
-  { kind: "rising-edge", label: "-|P|- rising edge" },
+const contactKinds: { kind: ContactKind; symbol: string; name: string }[] = [
+  { kind: "normally-open", symbol: "-| |-", name: "normally open" },
+  { kind: "normally-closed", symbol: "-|/|-", name: "normally closed" },
+  { kind: "rising-edge", symbol: "-|P|-", name: "rising edge" },
 ];
 
-const coilKinds: { kind: CoilKind | undefined; label: string }[] = [
-  { kind: undefined, label: "-( )- Coil" },
-  { kind: "set", label: "-(S)- Set" },
-  { kind: "reset", label: "-(R)- Reset" },
+const coilKinds: {
+  kind: CoilKind | undefined;
+  symbol: string;
+  name: string;
+}[] = [
+  { kind: undefined, symbol: "-( )-", name: "Coil" },
+  { kind: "set", symbol: "-(S)-", name: "Set Coil" },
+  { kind: "reset", symbol: "-(R)-", name: "Reset Coil" },
 ];
 
 const timerTypes: { type: TimerType; label: string }[] = [
@@ -192,7 +196,7 @@ function ContactCell({
     <div className={cell(flagged)}>
       <select
         aria-label={`${name} kind`}
-        title="Normally open, normally closed or rising edge"
+        title={`${contactKinds.find((k) => k.kind === contact.contact)?.name}: change the kind`}
         className={select}
         value={contact.contact}
         onChange={(event) =>
@@ -203,9 +207,9 @@ function ContactCell({
           )
         }
       >
-        {contactKinds.map(({ kind, label }) => (
-          <option key={kind} value={kind}>
-            {label}
+        {contactKinds.map(({ kind, symbol, name }) => (
+          <option key={kind} value={kind} aria-label={name}>
+            {symbol}
           </option>
         ))}
       </select>
@@ -431,9 +435,12 @@ function Timers({
               <span className="text-[12px] text-ink-muted">ms</span>
               <span className="flex-1" />
               {elapsedMs !== undefined && (
-                <LiveValue label={`${name} elapsed`}>
-                  {(elapsedMs / 1000).toFixed(2)} s
-                </LiveValue>
+                <>
+                  <span className="text-[12px] text-ink-muted">elapsed</span>
+                  <LiveValue label={`${name} elapsed`}>
+                    {(elapsedMs / 1000).toFixed(2)} s
+                  </LiveValue>
+                </>
               )}
               <button
                 type="button"
@@ -502,7 +509,10 @@ function Counters({
               />
               <span className="flex-1" />
               {count !== undefined && (
-                <LiveValue label={`${name} count`}>{count}</LiveValue>
+                <>
+                  <span className="text-[12px] text-ink-muted">count</span>
+                  <LiveValue label={`${name} count`}>{count}</LiveValue>
+                </>
               )}
               <button
                 type="button"
@@ -521,6 +531,9 @@ function Counters({
     </BlockSection>
   );
 }
+
+/** Declarations can be typed onto any Address, including one already suggested. */
+const unique = (addresses: string[]) => [...new Set(addresses)];
 
 const noNotes: DownloadNotes = {
   byRung: new Map(),
@@ -550,19 +563,19 @@ export function ProgramEditor({
   const notes = result ? notesOf(result) : noNotes;
   const timers = program.timers?.map((t) => t.address) ?? [];
   const counters = program.counters?.map((c) => c.address) ?? [];
-  const contactAddresses = [
+  const contactAddresses = unique([
     ...inputAddresses,
     ...outputAddresses,
     ...memoryAddresses,
     ...timers.map((t) => `${t}.Q`),
     ...counters.map((c) => `${c}.Q`),
-  ];
-  const coilAddresses = [
+  ]);
+  const coilAddresses = unique([
     ...outputAddresses,
     ...memoryAddresses,
     ...timers,
     ...counters.flatMap((c) => [c, `${c}.R`]),
-  ];
+  ]);
   return (
     <section
       aria-label={`${controllerId} Program`}
@@ -628,7 +641,7 @@ export function ProgramEditor({
                 <span className={cell(coilFlagged)}>
                   <select
                     aria-label={`Rung ${index + 1} Coil kind`}
-                    title="Coil, Set Coil or Reset Coil"
+                    title={`${coilKinds.find((k) => k.kind === rung.coil.kind)?.name}: change the kind`}
                     className={select}
                     value={rung.coil.kind ?? ""}
                     onChange={(event) => {
@@ -640,9 +653,9 @@ export function ProgramEditor({
                       );
                     }}
                   >
-                    {coilKinds.map(({ kind, label }) => (
-                      <option key={label} value={kind ?? ""}>
-                        {label}
+                    {coilKinds.map(({ kind, symbol, name }) => (
+                      <option key={name} value={kind ?? ""} aria-label={name}>
+                        {symbol}
                       </option>
                     ))}
                   </select>
