@@ -13,6 +13,41 @@
   stroke-width: 2.5;
 }
 
+.workspace-canvas .workspace-wire.net-24v .react-flow__edge-path {
+  stroke: var(--net-24v);
+}
+
+.workspace-canvas .workspace-wire.net-0v .react-flow__edge-path {
+  stroke: var(--net-0v);
+}
+
+.workspace-canvas .workspace-wire.net-floating .react-flow__edge-path {
+  stroke: var(--net-floating);
+}
+
+/** A shorted Net pulses so the Guest can find the Wires to remove. */
+.workspace-canvas .workspace-wire.net-short .react-flow__edge-path {
+  stroke: var(--amber);
+  stroke-width: 4;
+  animation: workspace-short-pulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes workspace-short-pulse {
+  from {
+    stroke: var(--amber-hi);
+  }
+  to {
+    stroke: var(--amber-deep);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas .workspace-wire.net-short .react-flow__edge-path {
+    animation: none;
+    stroke-dasharray: 8 4;
+  }
+}
+
 .workspace-canvas .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--amber-lo);
   stroke-width: 3.5;
