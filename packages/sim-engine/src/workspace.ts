@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { programSchema } from "./program";
 
 /** The Workspace document version this engine reads. */
 export const WORKSPACE_VERSION = 1;
@@ -11,11 +12,15 @@ export const portRefSchema = z.object({
   port: z.string(),
 });
 
-/** A Component in a Workspace. `position` is layout data the engine ignores. */
+/**
+ * A Component in a Workspace. `position` is layout data the engine ignores. `program` is a
+ * Controller's edited Program, which only runs once downloaded.
+ */
 export const componentSchema = z.object({
   id: z.string().min(1),
   model: z.string(),
   position,
+  program: programSchema.optional(),
 });
 
 export const wireSchema = z.object({
