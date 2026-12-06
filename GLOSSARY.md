@@ -44,6 +44,52 @@ _Avoid_: Cable, link, edge, connection
 One **Learner**'s saveable canvas of **Components** and the **Wires** between them.
 _Avoid_: Project, board, canvas, scene
 
+### Running a setup
+
+**Simulation**:
+One running instance of a **Workspace**, holding everything that changes while it runs.
+_Avoid_: Session, run, instance, runtime
+
+**Fault**:
+A state in which a **Component** stops working because of a wiring mistake, such as a power supply cutting its output on a short, until the mistake is removed.
+_Avoid_: Error, failure, trip, alarm
+
+**Controller**:
+A **Component** that runs a **Program**, the simulated equivalent of a PLC.
+_Avoid_: PLC (in product text), CPU, logic module
+
+**Program**:
+The ladder logic a **Controller** runs, made of **Rungs**.
+_Avoid_: Code, script, ladder (as a noun), logic
+
+**Rung**:
+One line of a **Program** that sets an output from a combination of conditions.
+_Avoid_: Line, row, network, statement
+
+**Scan**:
+One pass of a **Controller**: read all inputs, run every **Rung** once, then write all outputs.
+_Avoid_: Cycle, tick, loop, iteration
+
+**Contact**:
+A condition in a **Rung** that reads one **Address**, either true when it is on (normally open) or when it is off (normally closed).
+_Avoid_: Switch, input, condition
+
+**Coil**:
+The end of a **Rung** that writes the **Rung**'s result to one **Address**.
+_Avoid_: Output, assignment, actuator
+
+**Address**:
+A named location in a **Controller**'s memory, such as `%I0.0` for an input **Port**, `%Q0.0` for an output **Port** or `%M0` for an internal bit.
+_Avoid_: Variable, register, tag, pin
+
+**Download**:
+Replacing the **Program** a **Controller** runs with the **Learner**'s edited version, which resets the **Controller**'s memory.
+_Avoid_: Deploy, upload, flash, apply
+
+**Net**:
+A set of **Ports** joined by **Wires** or inside a **Component** (such as a pressed push button), which together sit at +24V, 0V, nothing (floating) or both (short).
+_Avoid_: Node, circuit, signal, line
+
 ### Learning
 
 **Lesson**:
