@@ -39,6 +39,10 @@ import {
   moveComponent,
   placeComponent,
 } from "@/lib/workspace/document";
+import {
+  openGuestWorkspaceStore,
+  type RejectionReason,
+} from "@/lib/workspace/guest-store";
 import { historyShortcut } from "@/lib/workspace/history-shortcut";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
 import {
@@ -57,6 +61,13 @@ const deleteKeys = ["Backspace", "Delete"];
 
 /** Spreads Components placed in a row so they don't land exactly on top of each other. */
 const placementStagger = 24;
+
+const rejectionDetail: Record<RejectionReason, string> = {
+  invalid:
+    "It was kept in this browser as a backup, and the editor started empty.",
+  "unsupported-version":
+    "It was saved by a different version of LadderLab. It was kept in this browser as a backup, and the editor started empty.",
+};
 
 const rejectionToastMs = 6000;
 
@@ -82,7 +93,9 @@ function Editor() {
     canUndo,
     canRedo,
     restart,
-  } = useWorkspaceSimulation();
+    loadRejection,
+    dismissLoadRejection,
+  } = useWorkspaceSimulation(openGuestWorkspaceStore);
   const [rejection, setRejection] = useState<{ message: string }>();
   const report = useCallback((result: UpdateWorkspaceResult) => {
     if (!result.ok) {
@@ -380,8 +393,20 @@ function Editor() {
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={deleteKeys}
         />
-        {(faulted.length > 0 || rejection !== undefined) && (
+        {(faulted.length > 0 ||
+          rejection !== undefined ||
+          loadRejection !== undefined) && (
           <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
+            {loadRejection !== undefined && (
+              <Toast
+                tone="fault"
+                title="Your saved Workspace couldn't be opened"
+                className="pointer-events-auto"
+                onDismiss={dismissLoadRejection}
+              >
+                {rejectionDetail[loadRejection]}
+              </Toast>
+            )}
             {faulted.map((fault) => (
               <Toast
                 key={fault.component}

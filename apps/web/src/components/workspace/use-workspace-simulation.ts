@@ -1,120 +1,105 @@
 /**
- * Keeps one Workspace document, its editing history and its always-running Simulation in step.
- * A document only becomes the present once the Simulation has accepted it, so the two never
- * disagree, and undo and redo reach the Simulation the same way as any other edit.
+ * Runs an editing session for the Workspace editor: renders its history, steps its Simulation
+ * every frame and keeps the document in a WorkspaceStore.
  */
-import {
-  createSimulation,
-  type Simulation,
-  type SimulationSnapshot,
-  type UpdateWorkspaceResult,
-  type Workspace,
-} from "@ladderlab/sim-engine";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { SimulationSnapshot, Workspace } from "@ladderlab/sim-engine";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { debounce } from "@/lib/workspace/debounce";
 import { emptyWorkspace } from "@/lib/workspace/document";
-import { frameStepMs } from "@/lib/workspace/frame-step";
 import {
-  amend,
-  canRedo,
-  canUndo,
-  createHistory,
-  type History,
-  record,
-  redo,
-  undo,
-} from "@/lib/workspace/history";
+  createEditingSession,
+  type EditingSession,
+} from "@/lib/workspace/editing-session";
+import { frameStepMs } from "@/lib/workspace/frame-step";
+import type {
+  RejectionReason,
+  WorkspaceStore,
+} from "@/lib/workspace/guest-store";
+import { canRedo, canUndo } from "@/lib/workspace/history";
 
-function startSimulation(workspace: Workspace): Simulation {
-  const result = createSimulation(workspace);
-  if (!result.ok) {
-    throw new Error(
-      `Workspace rejected: ${result.errors.map((e) => e.message).join("; ")}`,
-    );
-  }
-  return result.simulation;
-}
+export type { EditMode } from "@/lib/workspace/editing-session";
 
-/** `amend` folds an edit into the last history step, for the later frames of a drag. */
-export type EditMode = "record" | "amend";
+/** Long enough that a drag or a burst of edits is saved once, not on every frame. */
+const saveDelayMs = 500;
 
-export function useWorkspaceSimulation() {
-  const [history, setHistory] = useState(() => createHistory(emptyWorkspace()));
+/** `openStore` runs once, after mount, so it may touch browser-only storage. */
+export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
+  const storeRef = useRef<WorkspaceStore | null>(null);
+  const saveSoon = useMemo(
+    () =>
+      debounce((document: Workspace) => {
+        storeRef.current?.save(document).catch((error: unknown) => {
+          console.warn("The Workspace could not be saved", error);
+        });
+      }, saveDelayMs),
+    [],
+  );
+
+  const sessionRef = useRef<EditingSession | null>(null);
+  sessionRef.current ??= createEditingSession(emptyWorkspace(), {
+    save: saveSoon,
+    onChange: (next) => setHistory(next),
+  });
+  const session = sessionRef.current;
+  const [history, setHistory] = useState(session.history);
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>();
-  const historyRef = useRef(history);
-  const simulationRef = useRef<Simulation | null>(null);
-  simulationRef.current ??= startSimulation(history.present);
+  const [loadRejection, setLoadRejection] = useState<RejectionReason>();
 
-  /** Moves to `next` once the Simulation accepts its document; on rejection nothing changes. */
-  const commit = useCallback((next: History): UpdateWorkspaceResult => {
-    const simulation = simulationRef.current;
-    if (next.present === historyRef.current.present || !simulation) {
-      return { ok: true };
-    }
-    const result = simulation.updateWorkspace(next.present);
-    if (!result.ok) return result;
-    historyRef.current = next;
-    setHistory(next);
-    return result;
-  }, []);
+  /** Loads at most once per editor, since loading a rejected document moves it aside. */
+  useEffect(() => {
+    if (storeRef.current) return;
+    const store = openStore();
+    storeRef.current = store;
+    void store.load().then((result) => {
+      if (result.status === "rejected") setLoadRejection(result.reason);
+      if (result.status === "loaded") session.load(result.workspace);
+    });
+  }, [openStore, session]);
 
-  /** Applies an edit to the latest document, so several edits in one event don't race. */
-  const edit = useCallback(
-    (
-      change: (workspace: Workspace) => Workspace,
-      mode: EditMode = "record",
-    ): UpdateWorkspaceResult => {
-      const current = historyRef.current;
-      const next = change(current.present);
-      return commit(
-        mode === "amend" ? amend(current, next) : record(current, next),
-      );
-    },
-    [commit],
-  );
-
-  const undoEdit = useCallback(
-    () => commit(undo(historyRef.current)),
-    [commit],
-  );
-  const redoEdit = useCallback(
-    () => commit(redo(historyRef.current)),
-    [commit],
-  );
-
-  const restart = useCallback(() => {
-    simulationRef.current = startSimulation(historyRef.current.present);
-  }, []);
+  useEffect(() => {
+    const flush = () => saveSoon.flush();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [saveSoon]);
 
   useEffect(() => {
     let frame = 0;
     let previous: number | undefined;
     let lastJson = "";
     const tick = (now: number) => {
-      const simulation = simulationRef.current;
-      if (simulation) {
-        simulation.step(frameStepMs(previous, now));
-        const next = simulation.snapshot();
-        const json = JSON.stringify(next);
-        if (json !== lastJson) {
-          lastJson = json;
-          setSnapshot(next);
-        }
+      const simulation = session.simulation;
+      simulation.step(frameStepMs(previous, now));
+      const next = simulation.snapshot();
+      const json = JSON.stringify(next);
+      if (json !== lastJson) {
+        lastJson = json;
+        setSnapshot(next);
       }
       previous = now;
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [session]);
+
+  const dismissLoadRejection = useCallback(
+    () => setLoadRejection(undefined),
+    [],
+  );
 
   return {
     workspace: history.present,
     snapshot,
-    edit,
-    undo: undoEdit,
-    redo: redoEdit,
+    edit: session.edit,
+    undo: session.undo,
+    redo: session.redo,
     canUndo: canUndo(history),
     canRedo: canRedo(history),
-    restart,
+    restart: session.restart,
+    loadRejection,
+    dismissLoadRejection,
   };
 }
