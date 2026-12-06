@@ -1,6 +1,10 @@
 "use client";
 
-import type { ComponentModelId, Workspace } from "@ladderlab/sim-engine";
+import type {
+  ComponentModelId,
+  NetState,
+  Workspace,
+} from "@ladderlab/sim-engine";
 import {
   ConnectionMode,
   type Edge,
@@ -11,9 +15,11 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/base.css";
 import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/ui/toast";
+import { faults, wireNets } from "@/lib/workspace/circuit";
 import {
   connect,
   deleteComponent,
@@ -42,13 +48,45 @@ const deleteKeys = ["Backspace", "Delete"];
 /** Spreads Components placed in a row so they don't land exactly on top of each other. */
 const placementStagger = 24;
 
+const rejectionToastMs = 6000;
+
+const netClass: Record<NetState | "unknown", string> = {
+  "+24V": "net-24v",
+  "0V": "net-0v",
+  floating: "net-floating",
+  short: "net-short",
+  unknown: "",
+};
+
 function portOf(node: string, handle: string | null | undefined) {
   return { component: node, port: handle ?? "" };
 }
 
 function Editor() {
-  const { workspace, snapshot, edit, operate, restart } =
-    useWorkspaceSimulation();
+  const {
+    workspace,
+    snapshot,
+    edit: editSimulation,
+    operate,
+    restart,
+  } = useWorkspaceSimulation();
+  const [rejection, setRejection] = useState<{ message: string }>();
+  const edit = useCallback(
+    (change: (workspace: Workspace) => Workspace) => {
+      const result = editSimulation(change);
+      if (!result.ok) {
+        setRejection({
+          message: result.errors.map((e) => e.message).join(" "),
+        });
+      }
+    },
+    [editSimulation],
+  );
+  useEffect(() => {
+    if (rejection === undefined) return;
+    const timer = setTimeout(() => setRejection(undefined), rejectionToastMs);
+    return () => clearTimeout(timer);
+  }, [rejection]);
   const { screenToFlowPosition } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const placedCount = useRef(0);
@@ -76,6 +114,12 @@ function Editor() {
     [workspace.components, snapshot, selected, operate],
   );
 
+  const nets = useMemo(
+    () => wireNets(workspace, snapshot),
+    [workspace, snapshot],
+  );
+  const faulted = useMemo(() => faults(snapshot), [snapshot]);
+
   const edges = useMemo(
     (): Edge[] =>
       workspace.wires.map((wire) => ({
@@ -85,9 +129,10 @@ function Editor() {
         target: wire.to.component,
         targetHandle: wire.to.port,
         type: "smoothstep",
+        className: `workspace-wire ${netClass[nets[wire.id] ?? "unknown"]}`,
         selected: selected.has(wire.id),
       })),
-    [workspace.wires, selected],
+    [workspace.wires, nets, selected],
   );
 
   const updateSelection = useCallback(
@@ -233,6 +278,30 @@ function Editor() {
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={deleteKeys}
         />
+        {(faulted.length > 0 || rejection !== undefined) && (
+          <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
+            {faulted.map((fault) => (
+              <Toast
+                key={fault.component}
+                tone="fault"
+                title={`${fault.component} is in Fault`}
+                className="pointer-events-auto"
+              >
+                {fault.explanation}
+              </Toast>
+            ))}
+            {rejection !== undefined && (
+              <Toast
+                tone="fault"
+                title="That change was undone"
+                className="pointer-events-auto"
+                onDismiss={() => setRejection(undefined)}
+              >
+                {rejection.message}
+              </Toast>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
