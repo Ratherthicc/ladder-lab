@@ -15,7 +15,7 @@ const delay = (seconds: number): CSSProperties => ({
 });
 
 const moduleCard =
-  "lp-rise flex flex-col gap-2 rounded-bezel border border-card-edge bg-linear-to-b from-card-top to-card-bottom px-4.5 py-3.5";
+  "lp-rise flex flex-col gap-2 rounded-bezel border border-card-edge bg-linear-to-b from-card-top to-card-bottom px-3 py-3 sm:px-4.5 sm:py-3.5";
 const moduleLabel = "font-mono text-[10.2px] text-ink-muted tracking-[0.08em]";
 
 function FlowingWire({
@@ -27,7 +27,7 @@ function FlowingWire({
 }) {
   return (
     <svg
-      className="lp-draw min-w-6 flex-[1_1_24px]"
+      className="lp-draw min-w-3 flex-[1_1_24px] sm:min-w-6"
       width="64"
       height="12"
       viewBox="0 0 64 12"
@@ -54,9 +54,9 @@ function FlowingWire({
 /** A Start button, the Controller and a lamp, then the Rung that links them, energizing in sequence. */
 function FirstRung() {
   return (
-    <Panel plate="01" title="Your first Rung">
-      <Well>
-        <div className="flex items-center justify-between gap-3">
+    <Panel plate="01" title="Your first Rung" className="p-5 sm:p-8">
+      <Well className="px-3 py-5 sm:px-6 sm:py-7">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-3">
           <div className={`${moduleCard} items-center`} style={delay(0.2)}>
             <span
               aria-hidden="true"
@@ -67,19 +67,23 @@ function FirstRung() {
           </div>
           <FlowingWire drawAt={0.3} energizeAt={0.88} />
           <div className={moduleCard} style={delay(0.38)}>
-            <span className="flex items-center gap-2">
+            <span className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
               <Plate size="sm">PLC</Plate>
               <span className="font-extrabold text-[14px]">Controller</span>
             </span>
-            <span className="flex items-center gap-1.5 font-mono text-[10.2px] text-ink-muted">
-              <span className="lp-lamp" style={delay(0.95)}>
-                <PilotLight state="on" size={10} />
+            <span className="flex flex-col gap-1 font-mono text-[10.2px] text-ink-muted sm:flex-row sm:gap-3">
+              <span className="flex items-center gap-1.5">
+                <span className="lp-lamp" style={delay(0.95)}>
+                  <PilotLight state="on" size={10} />
+                </span>
+                I0.0
               </span>
-              I0.0
-              <span className="lp-lamp ml-1.5" style={delay(1.25)}>
-                <PilotLight state="on" size={10} />
+              <span className="flex items-center gap-1.5">
+                <span className="lp-lamp" style={delay(1.25)}>
+                  <PilotLight state="on" size={10} />
+                </span>
+                Q0.0
               </span>
-              Q0.0
             </span>
           </div>
           <FlowingWire drawAt={0.46} energizeAt={1.32} />
@@ -132,7 +136,7 @@ function FirstRung() {
             />
             <line x1="354" y1="30" x2="474" y2="30" stroke="var(--graphite)" />
           </svg>
-          <div className="flex justify-between pr-5 pl-27.5 text-[14px] text-ink-muted">
+          <div className="flex justify-between whitespace-nowrap pr-[2%] pl-[20%] text-[12px] sm:pr-5 sm:pl-27.5 sm:text-[14px] text-ink-muted">
             <span>
               Contact <Address>%I0.0</Address>
             </span>
@@ -186,12 +190,12 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-[1_1_500px] flex-col [zoom:1.2]">
+      <div className="flex min-w-0 flex-[1_1_500px] flex-col sm:[zoom:1.2]">
         <div className="lp-rise" style={delay(0.1)}>
           <FirstRung />
         </div>
         <div
-          className="lp-rise lp-toast relative z-2 -mt-6.5 -ml-10 max-w-100 self-start"
+          className="lp-rise lp-toast relative z-2 -mt-6.5 max-w-100 xl:-ml-10 self-start"
           style={delay(1.72)}
         >
           <Toast title="Nice, the lamp is on!">
