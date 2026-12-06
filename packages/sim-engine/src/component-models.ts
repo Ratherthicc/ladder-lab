@@ -9,15 +9,29 @@ export interface PortDefinition {
   drives?: PortDrive;
 }
 
-/** A Component Model's Ports and how its snapshot follows from its Ports' Nets. */
-export interface ComponentModel<State extends object = object> {
+/** Something a Learner does to a Component in a running Simulation. */
+export type ComponentAction = { type: "press" } | { type: "release" };
+
+/**
+ * A Component Model's Ports and behavior. `State` is what changes on a Component while
+ * its Simulation runs.
+ */
+export interface ComponentModel<
+  Snapshot extends object = object,
+  State = unknown,
+> {
   ports: readonly PortDefinition[];
-  snapshot(netState: (port: string) => NetState): State;
+  initialState?: State;
+  /** Pairs of Ports the Component joins inside itself, putting them on one Net. */
+  connections?(state: State): readonly (readonly [string, string])[];
+  /** Returns the new state, or `undefined` when the Component doesn't support the action. */
+  interact?(state: State, action: ComponentAction): State | undefined;
+  snapshot(netState: (port: string) => NetState, state: State): Snapshot;
 }
 
-function defineModel<State extends object>(
-  model: ComponentModel<State>,
-): ComponentModel<State> {
+function defineModel<Snapshot extends object, State = undefined>(
+  model: ComponentModel<Snapshot, State>,
+): ComponentModel<Snapshot, State> {
   return model;
 }
 
@@ -38,6 +52,23 @@ export const componentModels = {
       const ends = [netState("X1"), netState("X2")];
       return { lit: ends.includes("+24V") && ends.includes("0V") };
     },
+  }),
+  "push-button": defineModel({
+    ports: [
+      { name: "1", kind: "electrical" },
+      { name: "2", kind: "electrical" },
+    ],
+    initialState: { pressed: false },
+    connections: (state) => (state.pressed ? [["1", "2"]] : []),
+    interact: (_state, action) => {
+      switch (action.type) {
+        case "press":
+          return { pressed: true };
+        case "release":
+          return { pressed: false };
+      }
+    },
+    snapshot: (_netState, state) => ({ pressed: state.pressed }),
   }),
 };
 

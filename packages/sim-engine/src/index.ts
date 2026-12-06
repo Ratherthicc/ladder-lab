@@ -1,6 +1,7 @@
 /** Browser simulation engine. No React, DOM or network imports (ADR 0001). */
 export const SIM_ENGINE_VERSION = "0.0.0";
 export type {
+  ComponentAction,
   ComponentModelId,
   ComponentSnapshot,
   PortKind,
@@ -10,6 +11,9 @@ export type { NetSnapshot, NetState } from "./nets";
 export {
   type CreateSimulationResult,
   createSimulation,
+  type InteractionError,
+  type InteractionErrorCode,
+  type InteractResult,
   type Simulation,
   type SimulationSnapshot,
 } from "./simulation";

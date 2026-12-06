@@ -169,3 +169,107 @@ describe("an invalid Workspace document", () => {
     );
   });
 });
+
+function buttonSimulation() {
+  const result = createSimulation({
+    version: 1,
+    components: [
+      { id: "psu", model: "power-supply-24v", position: at },
+      { id: "button", model: "push-button", position: at },
+      { id: "lamp", model: "lamp", position: at },
+    ],
+    wires: [
+      wire("w1", ["psu", "+24V"], ["button", "1"]),
+      wire("w2", ["button", "2"], ["lamp", "X1"]),
+      wire("w3", ["lamp", "X2"], ["psu", "0V"]),
+    ],
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.simulation;
+}
+
+describe("a push button switching a lamp", () => {
+  it("reports whether the button is pressed", () => {
+    const simulation = buttonSimulation();
+    expect(simulation.snapshot().components.button).toEqual({
+      model: "push-button",
+      pressed: false,
+    });
+    simulation.interact("button", { type: "press" });
+    expect(simulation.snapshot().components.button).toEqual({
+      model: "push-button",
+      pressed: true,
+    });
+  });
+
+  it("joins its terminals into one Net only while pressed", () => {
+    const simulation = buttonSimulation();
+    expect(netOf(simulation.snapshot(), "button", "2")).toBe("floating");
+    simulation.interact("button", { type: "press" });
+    expect(netOf(simulation.snapshot(), "button", "2")).toBe("+24V");
+  });
+
+  it("lights the lamp only while the button is held down", () => {
+    const simulation = buttonSimulation();
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: false,
+    });
+
+    expect(simulation.interact("button", { type: "press" })).toEqual({
+      ok: true,
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: true,
+    });
+
+    expect(simulation.interact("button", { type: "release" })).toEqual({
+      ok: true,
+    });
+    expect(simulation.snapshot().components.lamp).toEqual({
+      model: "lamp",
+      lit: false,
+    });
+  });
+});
+
+describe("an interaction the Simulation can't carry out", () => {
+  function lampSimulation() {
+    const result = createSimulation(
+      lampWorkspace([
+        wire("w1", ["psu", "+24V"], ["lamp", "X1"]),
+        wire("w2", ["lamp", "X2"], ["psu", "0V"]),
+      ]),
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    return result.simulation;
+  }
+
+  it("is reported for an unknown Component", () => {
+    const simulation = lampSimulation();
+    expect(simulation.interact("nobody", { type: "press" })).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "unknown-component" }),
+    });
+  });
+
+  it("is reported for an action the Component doesn't support", () => {
+    const simulation = lampSimulation();
+    const before = simulation.snapshot();
+    expect(simulation.interact("lamp", { type: "press" })).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "unsupported-action" }),
+    });
+    expect(simulation.snapshot()).toEqual(before);
+  });
+
+  it("is reported for an action no Component knows", () => {
+    const simulation = buttonSimulation();
+    const action = JSON.parse('{"type":"explode"}');
+    expect(simulation.interact("button", action)).toEqual({
+      ok: false,
+      error: expect.objectContaining({ code: "unsupported-action" }),
+    });
+  });
+});
