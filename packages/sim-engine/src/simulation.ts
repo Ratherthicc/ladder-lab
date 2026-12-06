@@ -14,7 +14,7 @@ import {
   type PortDrive,
   portKey,
 } from "./nets";
-import type { Program, ProgramErrorCode } from "./program";
+import type { Program, ProgramErrorCode, ProgramWarning } from "./program";
 import type { PortRef, Workspace } from "./workspace";
 
 /** Plain, serializable state of a Simulation at one moment. */
@@ -47,8 +47,11 @@ export interface DownloadError {
   message: string;
 }
 
+/** A Download that succeeded but is likely a mistake, such as two Coils writing one Address. */
+export type DownloadWarning = ProgramWarning;
+
 export type DownloadResult =
-  | { ok: true }
+  | { ok: true; warnings: DownloadWarning[] }
   | { ok: false; errors: DownloadError[] };
 
 /** One running instance of a Workspace, which owns everything that changes while it runs. */
@@ -197,7 +200,7 @@ class WorkspaceSimulation implements Simulation {
     if (!result.ok) return result;
     component.state = result.state;
     this.#resolveNets();
-    return { ok: true };
+    return { ok: true, warnings: result.warnings };
   }
 
   #netStateOf(component: PlacedComponent): (port: string) => NetState {

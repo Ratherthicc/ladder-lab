@@ -19,6 +19,7 @@ export {
   type ProgramErrorCode,
   programSchema,
   type Rung,
+  type SymbolicName,
 } from "./program";
 export {
   type CreateSimulationResult,
@@ -26,6 +27,7 @@ export {
   type DownloadError,
   type DownloadErrorCode,
   type DownloadResult,
+  type DownloadWarning,
   type InteractionError,
   type InteractionErrorCode,
   type InteractResult,
