@@ -21,16 +21,19 @@ export interface DownloadNote {
 
 export interface DownloadNotes {
   byRung: ReadonlyMap<number, DownloadNote[]>;
-  /** Notes that point at no Rung. */
+  byTimer: ReadonlyMap<number, DownloadNote[]>;
+  byCounter: ReadonlyMap<number, DownloadNote[]>;
+  /** Notes that point at no Rung, Timer or Counter. */
   general: DownloadNote[];
 }
 
-function rungOf(path: Path): number | undefined {
-  const [area, index] = path;
-  return area === "rungs" && typeof index === "number" ? index : undefined;
-}
+const placed = {
+  rungs: "byRung",
+  timers: "byTimer",
+  counters: "byCounter",
+} as const;
 
-/** Sorts a Download's errors, or its warnings when it succeeded, by the Rung each points at. */
+/** Sorts a Download's errors, or its warnings when it succeeded, by the Rung, Timer or Counter each points at. */
 export function notesOf(result: DownloadResult): DownloadNotes {
   const notes: DownloadNote[] = result.ok
     ? result.warnings.map(({ path, message }) => ({
@@ -43,14 +46,25 @@ export function notesOf(result: DownloadResult): DownloadNotes {
         path,
         message,
       }));
-  const byRung = new Map<number, DownloadNote[]>();
-  const general: DownloadNote[] = [];
+  const sorted = {
+    byRung: new Map<number, DownloadNote[]>(),
+    byTimer: new Map<number, DownloadNote[]>(),
+    byCounter: new Map<number, DownloadNote[]>(),
+    general: [] as DownloadNote[],
+  };
   for (const note of notes) {
-    const rung = rungOf(note.path);
-    if (rung === undefined) general.push(note);
-    else byRung.set(rung, [...(byRung.get(rung) ?? []), note]);
+    const [area, index] = note.path;
+    const key = Object.hasOwn(placed, area as string)
+      ? placed[area as keyof typeof placed]
+      : undefined;
+    if (key === undefined || typeof index !== "number") {
+      sorted.general.push(note);
+      continue;
+    }
+    const map = sorted[key];
+    map.set(index, [...(map.get(index) ?? []), note]);
   }
-  return { byRung, general };
+  return sorted;
 }
 
 /** Whether a note's path points at the Coil, or at the element at `element`, of the given Rung. */

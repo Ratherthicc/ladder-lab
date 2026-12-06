@@ -7,10 +7,13 @@
  * branch it sits in, the branch's index and its index in that branch.
  */
 import type {
+  CoilKind,
   Condition,
   ContactKind,
+  CounterDeclaration,
   Program,
   Rung,
+  TimerDeclaration,
 } from "@ladderlab/sim-engine";
 
 export type Contact = Extract<Condition, { type: "contact" }>;
@@ -86,15 +89,16 @@ function updateRung(
   };
 }
 
-export function setCoilAddress(
+/** Changes a Coil's Address or kind; a kind of `undefined` makes it a plain Coil. */
+export function setCoil(
   program: Program,
   rung: number,
-  address: string,
+  change: { address?: string; kind?: CoilKind | undefined },
 ): Program {
-  return updateRung(program, rung, (r) => ({
-    ...r,
-    coil: { ...r.coil, address },
-  }));
+  return updateRung(program, rung, (r) => {
+    const { kind, ...coil } = { ...r.coil, ...change };
+    return { ...r, coil: kind === undefined ? coil : { ...coil, kind } };
+  });
 }
 
 /** Changes the series a path of branch steps leads to; a path that leads nowhere changes nothing. */
@@ -225,5 +229,83 @@ function tidy(series: Series): Series {
         ? []
         : [{ ...element, conditions: branches }];
     }),
+  };
+}
+
+function lowestFreeAddress(
+  declarations: readonly { address: string }[],
+  prefix: string,
+): string {
+  const used = new Set(declarations.map((d) => d.address));
+  let index = 0;
+  while (used.has(`${prefix}${index}`)) index++;
+  return `${prefix}${index}`;
+}
+
+export function addTimer(program: Program): Program {
+  const timers = program.timers ?? [];
+  return {
+    ...program,
+    timers: [
+      ...timers,
+      {
+        address: lowestFreeAddress(timers, "%TM"),
+        type: "on-delay",
+        presetMs: 1000,
+      },
+    ],
+  };
+}
+
+export function setTimer(
+  program: Program,
+  timer: number,
+  change: Partial<TimerDeclaration>,
+): Program {
+  return {
+    ...program,
+    timers: program.timers?.map((t, i) =>
+      i === timer ? { ...t, ...change } : t,
+    ),
+  };
+}
+
+/** Removes only the declaration: Rungs still using the Timer get a Download error there. */
+export function removeTimer(program: Program, timer: number): Program {
+  return {
+    ...program,
+    timers: program.timers?.filter((_, i) => i !== timer),
+  };
+}
+
+export function addCounter(program: Program): Program {
+  const counters = program.counters ?? [];
+  return {
+    ...program,
+    counters: [
+      ...counters,
+      { address: lowestFreeAddress(counters, "%C"), presetCount: 3 },
+    ],
+  };
+}
+
+export function setCounter(
+  program: Program,
+  counter: number,
+  change: Partial<CounterDeclaration>,
+): Program {
+  return {
+    ...program,
+    counters: program.counters?.map((c, i) =>
+      i === counter ? { ...c, ...change } : c,
+    ),
+  };
+}
+
+/** Removes only the declaration: Rungs still using the Counter get a Download error there. */
+export function removeCounter(program: Program, counter: number): Program {
+  return {
+    ...program,
+    counters: program.counters?.filter((_, i) => i !== counter),
   };
 }
