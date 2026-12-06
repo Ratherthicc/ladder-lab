@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from ladderlab_api.auth.router import router as auth_router
 from ladderlab_api.config import get_settings
+from ladderlab_api.workspaces.router import router as workspaces_router
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
         return HealthResponse(status="ok")
 
     app.include_router(auth_router)
+    app.include_router(workspaces_router)
 
     return app
 

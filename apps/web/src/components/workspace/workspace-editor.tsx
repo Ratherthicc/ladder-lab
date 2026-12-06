@@ -41,12 +41,10 @@ import {
   setProgram,
 } from "@/lib/workspace/document";
 import { isChanged } from "@/lib/workspace/download";
-import {
-  openGuestWorkspaceStore,
-  type RejectionReason,
-} from "@/lib/workspace/guest-store";
+import { openGuestWorkspaceStore } from "@/lib/workspace/guest-store";
 import { historyShortcut } from "@/lib/workspace/history-shortcut";
 import { emptyProgram } from "@/lib/workspace/program";
+import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
 import { ProgramEditor } from "./program-editor";
 import {
@@ -72,7 +70,7 @@ const deleteKeys = ["Backspace", "Delete"];
 /** Spreads Components placed in a row so they don't land exactly on top of each other. */
 const placementStagger = 24;
 
-const rejectionDetail: Record<RejectionReason, string> = {
+const guestRejectionDetail: Record<RejectionReason, string> = {
   invalid:
     "It was kept in this browser as a backup, and the editor started empty.",
   "unsupported-version":
@@ -93,7 +91,14 @@ function portOf(node: string, handle: string | null | undefined) {
   return { component: node, port: handle ?? "" };
 }
 
-function Editor() {
+type EditorProps = {
+  /** Called once, after mount, so it may touch browser-only storage. */
+  openStore: () => WorkspaceStore;
+  /** What happened to a saved document that couldn't be opened. */
+  rejectionDetail: Record<RejectionReason, string>;
+};
+
+function Editor({ openStore, rejectionDetail }: EditorProps) {
   const {
     workspace,
     snapshot,
@@ -109,7 +114,7 @@ function Editor() {
     download,
     loadRejection,
     dismissLoadRejection,
-  } = useWorkspaceSimulation(openGuestWorkspaceStore);
+  } = useWorkspaceSimulation(openStore);
   const [rejection, setRejection] = useState<{ message: string }>();
   const report = useCallback((result: UpdateWorkspaceResult) => {
     if (!result.ok) {
@@ -488,11 +493,17 @@ function Editor() {
   );
 }
 
-/** A Guest's Workspace editor: place, move and wire Components while the Simulation runs. */
-export function WorkspaceEditor() {
+/**
+ * The Workspace editor: place, move and wire Components while the Simulation runs. Without props
+ * it edits the Guest's Workspace in this browser.
+ */
+export function WorkspaceEditor({
+  openStore = openGuestWorkspaceStore,
+  rejectionDetail = guestRejectionDetail,
+}: Partial<EditorProps>) {
   return (
     <ReactFlowProvider>
-      <Editor />
+      <Editor openStore={openStore} rejectionDetail={rejectionDetail} />
     </ReactFlowProvider>
   );
 }

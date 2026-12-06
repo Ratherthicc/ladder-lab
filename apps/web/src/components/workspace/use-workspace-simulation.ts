@@ -16,11 +16,8 @@ import {
   type EditingSession,
 } from "@/lib/workspace/editing-session";
 import { frameStepMs } from "@/lib/workspace/frame-step";
-import type {
-  RejectionReason,
-  WorkspaceStore,
-} from "@/lib/workspace/guest-store";
 import { canRedo, canUndo } from "@/lib/workspace/history";
+import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 
 export type { EditMode } from "@/lib/workspace/editing-session";
 
