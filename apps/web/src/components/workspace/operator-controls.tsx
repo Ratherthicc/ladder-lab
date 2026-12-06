@@ -24,6 +24,11 @@ function operatingKey(event: React.KeyboardEvent): boolean {
   return true;
 }
 
+/** Operating a Component leaves the selection alone, so an open Program editor stays open while the Guest tests it. */
+function keepSelection(event: React.MouseEvent) {
+  event.stopPropagation();
+}
+
 const capColour = {
   green:
     "bg-[radial-gradient(circle_at_35%_30%,var(--start-green-hi),var(--start-green)_55%,var(--start-green-lo))]",
@@ -69,6 +74,7 @@ export function PushButtonCap({
         if (operatingKey(event)) apply(letGo(hold.current, "key"));
       }}
       onBlur={() => apply(letGo(hold.current, "key"))}
+      onClick={keepSelection}
     >
       <span
         aria-hidden="true"
@@ -100,7 +106,10 @@ export function SelectorKnob({
       aria-checked={on}
       disabled={!operate}
       className="nodrag nopan grid size-12 cursor-pointer place-items-center rounded-full border border-graphite/40 bg-linear-to-b from-plate to-graphite shadow-[0_2px_3px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
-      onClick={toggle}
+      onClick={(event) => {
+        keepSelection(event);
+        toggle();
+      }}
       onKeyDown={(event) => {
         if (operatingKey(event) && !event.repeat) toggle();
       }}
@@ -112,6 +121,50 @@ export function SelectorKnob({
           on ? "rotate-45" : "-rotate-45"
         }`}
       />
+    </button>
+  );
+}
+
+/** The Controller's RUN/STOP switch; STOP turns its outputs off until it runs again. */
+export function RunStopSwitch({
+  label,
+  running,
+  operate,
+}: {
+  label: string;
+  running: boolean;
+  operate: Operate | undefined;
+}) {
+  const toggle = () => operate?.({ type: running ? "stop" : "run" });
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={running}
+      disabled={!operate}
+      className="nodrag nopan flex cursor-pointer items-center gap-1 rounded-[6px] border border-graphite/40 bg-plate p-0.5 font-mono text-[9px] leading-none shadow-[0_1px_2px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
+      onClick={(event) => {
+        keepSelection(event);
+        toggle();
+      }}
+      onKeyDown={(event) => {
+        if (operatingKey(event) && !event.repeat) toggle();
+      }}
+      onKeyUp={operatingKey}
+    >
+      <span
+        aria-hidden="true"
+        className={`rounded-[4px] px-1.5 py-1 ${running ? "bg-plate-ink text-plate" : "text-plate-ink/70"}`}
+      >
+        RUN
+      </span>
+      <span
+        aria-hidden="true"
+        className={`rounded-[4px] px-1.5 py-1 ${running ? "text-plate-ink/70" : "bg-plate-ink text-plate"}`}
+      >
+        STOP
+      </span>
     </button>
   );
 }

@@ -6,6 +6,7 @@ import {
   type ComponentModelId,
   catalog,
   type PortRef,
+  type Program,
   WORKSPACE_VERSION,
   type Workspace,
 } from "@ladderlab/sim-engine";
@@ -137,5 +138,19 @@ export function disconnect(workspace: Workspace, wireId: string): Workspace {
   return {
     ...workspace,
     wires: workspace.wires.filter((w) => w.id !== wireId),
+  };
+}
+
+/** Stores a Controller's edited Program, which only runs once Downloaded. */
+export function setProgram(
+  workspace: Workspace,
+  controllerId: string,
+  program: Program,
+): Workspace {
+  return {
+    ...workspace,
+    components: workspace.components.map((c) =>
+      c.id === controllerId ? { ...c, program } : c,
+    ),
   };
 }

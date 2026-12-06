@@ -11,6 +11,7 @@ export type ComponentNodeData = {
   model: ComponentModelId;
   snapshot: ComponentSnapshot | undefined;
   operate: (componentId: string, action: ComponentAction) => void;
+  programChanged: boolean;
 };
 
 export type ComponentNode = Node<ComponentNodeData, "component">;
@@ -33,6 +34,7 @@ export function ComponentNodeView({
     designation: string;
     snapshot: ComponentSnapshot | undefined;
     operate: (action: ComponentAction) => void;
+    programChanged: boolean;
   }) => React.ReactNode;
   return (
     <div
@@ -43,6 +45,7 @@ export function ComponentNodeView({
         designation={id}
         snapshot={data.snapshot}
         operate={(action) => data.operate(id, action)}
+        programChanged={data.programChanged}
       />
       {view.ports.map((port) => (
         <Handle
