@@ -108,6 +108,78 @@ describe("a powered lamp", () => {
   });
 });
 
+describe("a short across a power supply", () => {
+  const lampWires = [
+    wire("w1", ["psu", "+24V"], ["lamp", "X1"]),
+    wire("w2", ["lamp", "X2"], ["psu", "0V"]),
+  ];
+  const shortingWire = wire("short", ["psu", "+24V"], ["psu", "0V"]);
+
+  it("puts the supply into Fault and leaves the lamp it powers unlit", () => {
+    const state = simulate(lampWorkspace([...lampWires, shortingWire]));
+    expect(state.components.psu).toEqual({
+      model: "power-supply-24v",
+      fault: true,
+    });
+    expect(state.components.lamp).toEqual({ model: "lamp", lit: false });
+    expect(netOf(state, "psu", "+24V")).toBe("short");
+  });
+
+  it("clears the Fault and lights the lamp again without the shorting Wire", () => {
+    simulate(lampWorkspace([...lampWires, shortingWire]));
+    const state = simulate(lampWorkspace(lampWires));
+    expect(state.components.psu).toEqual({
+      model: "power-supply-24v",
+      fault: false,
+    });
+    expect(state.components.lamp).toEqual({ model: "lamp", lit: true });
+  });
+});
+
+describe("two power supplies", () => {
+  function twoSupplies(wires: ReturnType<typeof wire>[]) {
+    return {
+      version: 1,
+      components: [
+        { id: "psuA", model: "power-supply-24v", position: at },
+        { id: "psuB", model: "power-supply-24v", position: at },
+        { id: "lampB", model: "lamp", position: at },
+      ],
+      wires,
+    };
+  }
+  const lampOnB = [
+    wire("w1", ["psuB", "+24V"], ["lampB", "X1"]),
+    wire("w2", ["lampB", "X2"], ["psuB", "0V"]),
+  ];
+
+  it("shorting one doesn't affect a lamp powered by the other", () => {
+    const state = simulate(
+      twoSupplies([
+        ...lampOnB,
+        wire("short", ["psuA", "+24V"], ["psuA", "0V"]),
+      ]),
+    );
+    expect(state.components.psuA).toMatchObject({ fault: true });
+    expect(state.components.psuB).toMatchObject({ fault: false });
+    expect(state.components.lampB).toEqual({ model: "lamp", lit: true });
+  });
+
+  it("both go into Fault when one's +24V is wired to the other's 0V", () => {
+    const short = wire("short", ["psuA", "+24V"], ["psuB", "0V"]);
+    for (const wires of [
+      [...lampOnB, short],
+      [short, ...lampOnB],
+    ]) {
+      const state = simulate(twoSupplies(wires));
+      expect(state.components.psuA).toMatchObject({ fault: true });
+      expect(state.components.psuB).toMatchObject({ fault: true });
+      expect(state.components.lampB).toEqual({ model: "lamp", lit: false });
+      expect(netOf(state, "psuB", "+24V")).toBe("floating");
+    }
+  });
+});
+
 describe("an invalid Workspace document", () => {
   function errorsOf(document: unknown) {
     const result = createSimulation(document);
@@ -372,5 +444,37 @@ describe("a normally closed push button switching a lamp", () => {
       model: "lamp",
       lit: true,
     });
+  });
+});
+
+describe("a short through a pressed push button", () => {
+  it("faults the supply while pressed and recovers on release", () => {
+    const result = createSimulation({
+      version: 1,
+      components: [
+        { id: "psu", model: "power-supply-24v", position: at },
+        { id: "button", model: "push-button", position: at },
+        { id: "lamp", model: "lamp", position: at },
+      ],
+      wires: [
+        wire("w1", ["psu", "+24V"], ["lamp", "X1"]),
+        wire("w2", ["lamp", "X2"], ["psu", "0V"]),
+        wire("w3", ["psu", "+24V"], ["button", "1"]),
+        wire("w4", ["button", "2"], ["psu", "0V"]),
+      ],
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    const simulation = result.simulation;
+
+    simulation.interact("button", { type: "press" });
+    let state = simulation.snapshot();
+    expect(state.components.psu).toMatchObject({ fault: true });
+    expect(state.components.lamp).toEqual({ model: "lamp", lit: false });
+    expect(netOf(state, "button", "1")).toBe("short");
+
+    simulation.interact("button", { type: "release" });
+    state = simulation.snapshot();
+    expect(state.components.psu).toMatchObject({ fault: false });
+    expect(state.components.lamp).toEqual({ model: "lamp", lit: true });
   });
 });
