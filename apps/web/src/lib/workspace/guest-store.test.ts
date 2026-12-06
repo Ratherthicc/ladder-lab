@@ -1,6 +1,9 @@
 import type { Workspace } from "@ladderlab/sim-engine";
-import { describe, expect, it } from "vitest";
-import { createGuestWorkspaceStore } from "./guest-store";
+import { describe, expect, it, vi } from "vitest";
+import {
+  createGuestWorkspaceStore,
+  openGuestWorkspaceStore,
+} from "./guest-store";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const items = new Map(Object.entries(initial));
@@ -90,5 +93,19 @@ describe("the Guest Workspace store", () => {
     expect(Object.fromEntries(storage.items)).toEqual({
       "ladderlab.guest-workspace.backup": stored,
     });
+  });
+});
+
+describe("opening the Guest Workspace store", () => {
+  it("still works, keeping nothing, when the browser blocks storage", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const store = openGuestWorkspaceStore(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    });
+
+    await store.save(wired);
+    expect(await store.load()).toEqual({ status: "empty" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

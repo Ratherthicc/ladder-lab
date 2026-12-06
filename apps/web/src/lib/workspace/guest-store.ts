@@ -62,7 +62,28 @@ export function createGuestWorkspaceStore(
   };
 }
 
-/** The store for this browser; call it only in the browser, never while rendering on the server. */
-export function openGuestWorkspaceStore(): WorkspaceStore {
-  return createGuestWorkspaceStore(window.localStorage);
+/** Keeps nothing, for browsers that block storage, so the editor still works for this visit. */
+const unavailableStore: WorkspaceStore = {
+  async load() {
+    return { status: "empty" };
+  },
+  async save() {},
+};
+
+/**
+ * The store for this browser; call it only in the browser, never while rendering on the server.
+ * Reading `window.localStorage` throws when the browser's settings block storage.
+ */
+export function openGuestWorkspaceStore(
+  getStorage: () => KeyValueStorage = () => window.localStorage,
+): WorkspaceStore {
+  try {
+    return createGuestWorkspaceStore(getStorage());
+  } catch (error) {
+    console.warn(
+      "This browser blocks storage, so the Workspace won't be kept",
+      error,
+    );
+    return unavailableStore;
+  }
 }
