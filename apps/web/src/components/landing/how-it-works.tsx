@@ -8,10 +8,10 @@ import { PilotLight } from "@/components/ui/pilot-light";
 import { Plate } from "@/components/ui/plate";
 
 /** The hero intro runs about this long; the sequence below waits for it so the two never compete. */
-const HERO_INTRO_MS = 2200;
+const HERO_INTRO_MS = 2600;
 /** Must match the `.lp-s-e1` and `.lp-s-e4` delays in landing.css, when card 3's Rung energizes. */
-const RUN_AT_MS = 6900;
-const COIL_AT_MS = 7450;
+const RUN_AT_MS = 4600;
+const COIL_AT_MS = 5150;
 const SCAN_TIMES_MS = [4, 3, 4, 5, 4, 3];
 
 type Phase = { started: boolean; running: boolean; coil: boolean };
@@ -76,7 +76,7 @@ function useSequence() {
 }
 
 const card =
-  "lp-s-card flex flex-col gap-6 rounded-card border border-card-edge bg-linear-to-b from-card-top to-card-bottom px-3 pt-3 pb-8 shadow-[inset_0_1px_0_var(--highlight),0_2px_0_var(--panel-ledge),0_6px_14px_rgb(46_40_33/0.1)] corner-metal";
+  "lp-s-card flex flex-col gap-6 rounded-card border border-card-edge bg-linear-to-b from-card-top to-card-bottom px-3 pt-3 pb-8 shadow-[inset_0_1px_0_var(--highlight),0_2px_0_var(--panel-ledge),0_6px_14px_rgb(46_40_33/0.1)]";
 const stage = "h-55 rounded-[14px] shadow-well well-ground [--dot-pitch:18px]";
 const strip =
   "flex justify-around rounded-md bg-[#d3ccc4] p-1.5 shadow-[inset_0_1px_2px_rgb(46_40_33/0.28)]";
@@ -123,7 +123,7 @@ function StepText({
       >
         {n}
       </span>
-      <h3 className="m-0 display-face text-2xl leading-tight">{title}</h3>
+      <h3 className="m-0 display-face text-[24px] leading-[1.2]">{title}</h3>
       <p className="m-0 text-[17px] text-ink-muted leading-[1.55]">
         {children}
       </p>
@@ -222,7 +222,7 @@ function WireStage() {
         className="border-panel-edge bg-linear-to-b from-[#f4efe9] to-[#e5ded7]"
       />
       <span
-        className={`${tiny} lp-s-chip absolute bottom-3.5 left-1/2 flex [transform:translateX(-50%)] items-center gap-1.5 rounded-full bg-chip px-2 py-0.75 text-stop-red-ink shadow-chip`}
+        className={`${tiny} lp-s-chip absolute bottom-3.5 left-1/2 flex [transform:translateX(-50%)] items-center gap-1.5 rounded-full bg-chip px-2 py-0.75 text-stop-red-ink shadow-[inset_0_1px_0_var(--highlight),0_1px_0_rgb(46_40_33/0.063)]`}
       >
         FAULT · UNDO
       </span>
@@ -239,7 +239,7 @@ function RunStage({ phase, tick }: { phase: Phase; tick: number }) {
       aria-hidden="true"
       className={`${stage} box-border flex flex-col justify-center gap-4.5 px-7 py-6`}
     >
-      <div className="flex justify-between rounded-md bg-lcd px-3 py-2 font-lcd text-lcd-ink text-sm shadow-[inset_0_2px_5px_rgb(46_40_33/0.4)]">
+      <div className="flex justify-between rounded-md bg-lcd px-3 py-2 font-lcd text-[14px] text-lcd-ink shadow-[inset_0_2px_5px_rgb(46_40_33/0.4)]">
         <span>SCAN</span>
         <span>{scan}</span>
       </div>

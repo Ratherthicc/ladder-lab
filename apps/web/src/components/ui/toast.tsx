@@ -1,6 +1,7 @@
 import { cn } from "cn";
-import { CircleCheck, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import type * as React from "react";
+import { CircleCheckIcon } from "@/components/ui/icons";
 
 /** A friendly reaction to something the Learner did; `fault` tone always carries the warning icon. */
 function Toast({
@@ -16,7 +17,7 @@ function Toast({
   onDismiss?: () => void;
 }) {
   const fault = tone === "fault";
-  const Icon = fault ? TriangleAlert : CircleCheck;
+  const Icon = fault ? TriangleAlert : CircleCheckIcon;
   return (
     <output
       data-slot="toast"
@@ -40,7 +41,7 @@ function Toast({
         <Icon className="size-5" aria-hidden="true" />
       </span>
       <div className="flex flex-1 flex-col gap-1 pt-px">
-        <b className="font-semibold text-base text-graphite">{title}</b>
+        <b className="font-semibold text-[16px] text-graphite">{title}</b>
         {children && (
           <span className="text-[15px] text-ink-body leading-normal">
             {children}

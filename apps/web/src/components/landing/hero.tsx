@@ -1,8 +1,9 @@
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Address } from "@/components/ui/address";
 import { buttonVariants } from "@/components/ui/button";
+import { PlayIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import { PilotLight } from "@/components/ui/pilot-light";
 import { Plate } from "@/components/ui/plate";
@@ -68,7 +69,7 @@ function FirstRung() {
           <div className={moduleCard} style={delay(0.38)}>
             <span className="flex items-center gap-2">
               <Plate size="sm">PLC</Plate>
-              <span className="font-extrabold text-sm">Controller</span>
+              <span className="font-extrabold text-[14px]">Controller</span>
             </span>
             <span className="flex items-center gap-1.5 font-mono text-[10.2px] text-ink-muted">
               <span className="lp-lamp" style={delay(0.95)}>
@@ -131,7 +132,7 @@ function FirstRung() {
             />
             <line x1="354" y1="30" x2="474" y2="30" stroke="var(--graphite)" />
           </svg>
-          <div className="flex justify-between pr-5 pl-27.5 text-ink-muted text-sm">
+          <div className="flex justify-between pr-5 pl-27.5 text-[14px] text-ink-muted">
             <span>
               Contact <Address>%I0.0</Address>
             </span>
@@ -175,11 +176,7 @@ export function Hero() {
             href="/sign-up"
             className={buttonVariants({ variant: "primary" })}
           >
-            <Play
-              data-icon="inline-start"
-              fill="currentColor"
-              aria-hidden="true"
-            />
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
             Start Lesson 1
           </Link>
           <Link href="/sign-up" className={buttonVariants()}>
@@ -198,8 +195,8 @@ export function Hero() {
           style={delay(1.72)}
         >
           <Toast title="Nice, the lamp is on!">
-            You pressed Start, <Address>%I0.0</Address> closed the Contact and
-            the Coil drove <Address>%Q0.0</Address>.
+            You pressed Start, %I0.0 closed the Contact and the Coil drove
+            %Q0.0.
           </Toast>
         </div>
       </div>

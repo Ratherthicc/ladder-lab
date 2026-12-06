@@ -1,18 +1,21 @@
-import { Play } from "lucide-react";
 import Link from "next/link";
 import { AccountLink } from "@/components/auth/account-link";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { buttonVariants } from "@/components/ui/button";
+import { ListIcon, PlayIcon } from "@/components/ui/icons";
 import { Panel } from "@/components/ui/panel";
 import "@/components/landing/landing.css";
 
 export default function Home() {
   return (
-    <div className="lp-page mx-auto box-border flex w-full max-w-400 flex-col gap-26 px-[clamp(12px,1.4vw,20px)] pt-7 pb-16">
+    <div className="lp-page mx-auto box-border flex leading-[normal] w-full max-w-400 flex-col gap-26 px-[clamp(12px,1.4vw,20px)] pt-7 pb-16">
       <div className="mb-14 box-border flex min-h-[calc(min(100svh,1100px)-28px)] flex-col gap-12">
         <header className="lp-rise flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className="display-face text-[22px] no-underline">
+          <Link
+            href="/"
+            className="display-face text-[22px] no-underline hover:text-ink-muted"
+          >
             LADDERLAB
           </Link>
           <nav
@@ -22,6 +25,9 @@ export default function Home() {
             <a href="#how" className="no-underline hover:text-ink-muted">
               How it works
             </a>
+            <a href="#start" className="no-underline hover:text-ink-muted">
+              Lessons
+            </a>
             <AccountLink />
           </nav>
         </header>
@@ -30,7 +36,7 @@ export default function Home() {
 
       <HowItWorks />
 
-      <section className="lp-view">
+      <section id="start" className="lp-view scroll-mt-10">
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-x-[clamp(56px,7vw,104px)] gap-y-8 px-[clamp(8px,2.4vw,32px)]">
             <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2.5">
@@ -42,28 +48,27 @@ export default function Home() {
                 with your own Program.
               </p>
             </div>
-            <Link
-              href="/sign-up"
-              className={buttonVariants({
-                variant: "primary",
-                className: "[zoom:1.05]",
-              })}
-            >
-              <Play
-                data-icon="inline-start"
-                fill="currentColor"
-                aria-hidden="true"
-              />
-              Start Lesson 1
-            </Link>
+            <div className="flex flex-wrap gap-3 [zoom:1.05]">
+              <Link
+                href="/sign-up"
+                className={buttonVariants({ variant: "primary" })}
+              >
+                <PlayIcon data-icon="inline-start" aria-hidden="true" />
+                Start Lesson 1
+              </Link>
+              <Link href="/sign-up" className={buttonVariants()}>
+                <ListIcon data-icon="inline-start" aria-hidden="true" />
+                See all Lessons
+              </Link>
+            </div>
           </div>
         </Panel>
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-rule border-t pt-6">
         <span className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-          <span className="display-face text-base">LADDERLAB</span>
-          <span className="text-ink-muted text-sm">
+          <span className="display-face text-[16px]">LADDERLAB</span>
+          <span className="text-[14px] text-ink-muted">
             Learn industrial automation by building it.
           </span>
         </span>

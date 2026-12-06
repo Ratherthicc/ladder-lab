@@ -232,10 +232,13 @@
   background-position: 18px 18px;
 }
 
-/** A recessed Well surface with its own dot grid; `--dot-pitch` sets the grid size. */
+/** A recessed Well surface with its own dot grid; `--dot-pitch` sets the grid size, `--dot-size` the dot radius. */
 @utility well-ground {
   background-color: var(--well);
-  background-image: radial-gradient(var(--well-dot) 1.2px, transparent 1.4px);
+  background-image: radial-gradient(
+    var(--well-dot) var(--dot-size, 1.2px),
+    transparent calc(var(--dot-size, 1.2px) + 0.2px)
+  );
   background-size: var(--dot-pitch, 36px) var(--dot-pitch, 36px);
   background-position: calc(var(--dot-pitch, 36px) / 2)
     calc(var(--dot-pitch, 36px) / 2);

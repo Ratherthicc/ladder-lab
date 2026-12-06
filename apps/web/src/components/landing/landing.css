@@ -120,7 +120,7 @@
     animation: lp-draw 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
   .lp-glow {
-    animation: lp-flick 1.5s linear 1.5s both;
+    animation: lp-flick 1.5s linear 2.2s both;
   }
 
   @supports (animation-timeline: view()) {
@@ -247,72 +247,72 @@
     animation: lp-s-rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
   .lp-how-on .lp-s-card {
-    animation: lp-s-rise 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+    animation: lp-s-rise 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
   .lp-how-on .lp-s-text,
   .lp-how-on .lp-s-cta {
     animation: lp-s-rise 0.55s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
   .lp-how-on .lp-s-c1 {
-    animation-delay: 0.2s;
+    animation-delay: 0.1s;
   }
   .lp-how-on .lp-s-t1 {
-    animation-delay: 2.3s;
+    animation-delay: 2.1s;
   }
   .lp-how-on .lp-s-c2 {
-    animation-delay: 2.9s;
+    animation-delay: 0.2s;
   }
   .lp-how-on .lp-s-t2 {
-    animation-delay: 5.6s;
+    animation-delay: 4.4s;
   }
   .lp-how-on .lp-s-c3 {
-    animation-delay: 6.2s;
+    animation-delay: 0.3s;
   }
   .lp-how-on .lp-s-t3 {
-    animation-delay: 7.8s;
+    animation-delay: 5.5s;
   }
   .lp-how-on .lp-s-cta {
-    animation-delay: 8.3s;
+    animation-delay: 6s;
   }
   .lp-how-on .lp-s-drag {
-    animation: lp-s-drag 1.2s cubic-bezier(0.45, 0.05, 0.25, 1) 0.9s both;
+    animation: lp-s-drag 1.2s cubic-bezier(0.45, 0.05, 0.25, 1) 0.7s both;
   }
   .lp-how-on .lp-s-pick {
-    animation: lp-s-pick 0.2s ease-out 0.9s both;
+    animation: lp-s-pick 0.2s ease-out 0.7s both;
   }
   .lp-how-on .lp-s-zone {
-    animation: lp-s-zone 0.8s ease-out 1.9s both;
+    animation: lp-s-zone 0.8s ease-out 1.7s both;
   }
   .lp-how-on .lp-s-cursor {
-    animation: lp-s-cursor 1.4s linear 0.9s both;
+    animation: lp-s-cursor 1.4s linear 0.7s both;
   }
   .lp-how-on .lp-s-bad {
-    animation: lp-s-bad 1.6s ease-in-out 3.4s both;
+    animation: lp-s-bad 1.6s ease-in-out 2.2s both;
   }
   .lp-how-on .lp-s-chip {
-    animation: lp-s-chip 1.2s ease-out 3.9s both;
+    animation: lp-s-chip 1.2s ease-out 2.7s both;
   }
   .lp-how-on .lp-s-good {
-    animation: lp-s-draw 0.6s cubic-bezier(0.4, 0, 0.2, 1) 5s both;
+    animation: lp-s-draw 0.6s cubic-bezier(0.4, 0, 0.2, 1) 3.8s both;
   }
   .lp-how-on .lp-s-flow {
     animation:
-      lp-s-fade 0.4s ease-out 5.6s both,
-      lp-flow 1s linear 5.6s infinite;
+      lp-s-fade 0.4s ease-out 4.4s both,
+      lp-flow 1s linear 4.4s infinite;
   }
   .lp-how-on .lp-s-e1 {
-    animation: lp-energize 0.3s ease-out 6.9s both;
+    animation: lp-energize 0.3s ease-out 4.6s both;
   }
   .lp-how-on .lp-s-e2 {
-    animation: lp-energize 0.3s ease-out 7s both;
+    animation: lp-energize 0.3s ease-out 4.7s both;
   }
   .lp-how-on .lp-s-e3 {
-    animation: lp-energize 0.3s ease-out 7.1s both;
+    animation: lp-energize 0.3s ease-out 4.8s both;
   }
   .lp-how-on .lp-s-e4 {
-    animation: lp-energize 0.3s ease-out 7.25s both;
+    animation: lp-energize 0.3s ease-out 4.95s both;
   }
   .lp-how-on .lp-s-sweep {
-    animation: lp-s-sweep 1.1s linear 7.6s infinite;
+    animation: lp-s-sweep 1.1s linear 5.3s infinite;
   }
 }

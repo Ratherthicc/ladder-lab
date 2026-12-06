@@ -7,7 +7,7 @@ function Well({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="well"
       className={cn(
-        "flex flex-col gap-7 rounded-panel px-6 py-7 shadow-well corner-metal well-ground [--dot-pitch:36px]",
+        "flex flex-col gap-7 rounded-panel px-6 py-7 shadow-well corner-metal well-ground [--dot-pitch:36px] [--dot-size:1.5px]",
         className,
       )}
       {...props}

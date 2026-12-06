@@ -1,8 +1,8 @@
 "use client";
 
-import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { LogInIcon } from "@/components/ui/icons";
 import { useCurrentAccount } from "@/hooks/use-current-account";
 
 export function AccountLink() {
@@ -20,7 +20,7 @@ export function AccountLink() {
 
   return (
     <Link href="/sign-in" className={buttonVariants()}>
-      <LogIn data-icon="inline-start" aria-hidden="true" />
+      <LogInIcon data-icon="inline-start" aria-hidden="true" />
       Sign In
     </Link>
   );
