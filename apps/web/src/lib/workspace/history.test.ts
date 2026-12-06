@@ -24,7 +24,9 @@ describe("undo", () => {
 
 describe("redo", () => {
   it("reapplies undone edits in order", () => {
-    const undone = undo(undo(record(record(createHistory(empty), withLamp), lampMoved)));
+    const undone = undo(
+      undo(record(record(createHistory(empty), withLamp), lampMoved)),
+    );
     expect(undone.present).toBe(empty);
     expect(redo(undone).present).toBe(withLamp);
     expect(redo(redo(undone)).present).toBe(lampMoved);
@@ -77,7 +79,10 @@ describe("recording", () => {
   });
 
   it("lets Clear be undone back to the full Workspace", () => {
-    const cleared = record(record(createHistory(empty), withLamp), emptyWorkspace());
+    const cleared = record(
+      record(createHistory(empty), withLamp),
+      emptyWorkspace(),
+    );
     expect(cleared.present.components).toEqual([]);
     expect(undo(cleared).present).toBe(withLamp);
   });

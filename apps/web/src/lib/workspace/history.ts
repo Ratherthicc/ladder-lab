@@ -16,7 +16,11 @@ export function createHistory(present: Workspace): History {
 
 export function record(history: History, next: Workspace): History {
   if (next === history.present) return history;
-  return { past: [...history.past, history.present], present: next, future: [] };
+  return {
+    past: [...history.past, history.present],
+    present: next,
+    future: [],
+  };
 }
 
 export function undo(history: History): History {
@@ -32,7 +36,11 @@ export function undo(history: History): History {
 export function redo(history: History): History {
   const [next, ...rest] = history.future;
   if (!next) return history;
-  return { past: [...history.past, history.present], present: next, future: rest };
+  return {
+    past: [...history.past, history.present],
+    present: next,
+    future: rest,
+  };
 }
 
 export function canUndo(history: History): boolean {
