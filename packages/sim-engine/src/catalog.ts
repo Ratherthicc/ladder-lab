@@ -9,6 +9,8 @@ import {
 export interface CatalogEntry {
   ports: readonly { readonly name: string; readonly kind: PortKind }[];
   runsProgram: boolean;
+  /** Simulated time between Scans, for Components that Scan. */
+  scanPeriodMs?: number;
 }
 
 export const componentModelIds = Object.keys(
@@ -21,6 +23,7 @@ function entryOf(model: ComponentModel): CatalogEntry {
       model.ports.map(({ name, kind }) => Object.freeze({ name, kind })),
     ),
     runsProgram: model.download !== undefined,
+    ...(model.scan && { scanPeriodMs: model.scan.periodMs }),
   });
 }
 

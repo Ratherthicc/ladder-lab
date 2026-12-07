@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { WorkspaceEditor } from "@/components/workspace/workspace-editor";
-import { PageFrame } from "@/components/workspaces/page-frame";
 
 export const metadata: Metadata = { title: "Workspace · LadderLab" };
 
@@ -10,8 +9,8 @@ export const metadata: Metadata = { title: "Workspace · LadderLab" };
  */
 export default function WorkspacePage() {
   return (
-    <PageFrame title="Workspace">
+    <main className="h-svh">
       <WorkspaceEditor />
-    </PageFrame>
+    </main>
   );
 }

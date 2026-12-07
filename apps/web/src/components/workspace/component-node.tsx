@@ -38,7 +38,7 @@ export function ComponentNodeView({
   }) => React.ReactNode;
   return (
     <div
-      className={`relative rounded-[14px] ${selected ? "outline-2 outline-amber outline-offset-3" : ""}`}
+      className={`relative rounded-[14px] ${selected ? "outline-[2.5px] outline-amber outline-offset-8" : ""}`}
       style={{ width: view.width, height: view.height }}
     >
       <Drawing

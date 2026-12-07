@@ -1,10 +1,11 @@
 "use client";
 
-import type {
-  ComponentModelId,
-  NetState,
-  UpdateWorkspaceResult,
-  Workspace,
+import {
+  type ComponentModelId,
+  catalog,
+  type NetState,
+  type UpdateWorkspaceResult,
+  type Workspace,
 } from "@ladderlab/sim-engine";
 import {
   ConnectionMode,
@@ -16,26 +17,15 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react";
+import type * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "@xyflow/react/dist/base.css";
-import { Redo2, Undo2 } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogActions,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
 import { faults, wireNets } from "@/lib/workspace/circuit";
 import {
   connect,
   deleteComponent,
   disconnect,
-  emptyWorkspace,
   moveComponent,
   placeComponent,
   setProgram,
@@ -43,16 +33,30 @@ import {
 import { isChanged } from "@/lib/workspace/download";
 import { openGuestWorkspaceStore } from "@/lib/workspace/guest-store";
 import { historyShortcut } from "@/lib/workspace/history-shortcut";
+import { inspect } from "@/lib/workspace/inspect";
 import { emptyProgram } from "@/lib/workspace/program";
 import type { RejectionReason, WorkspaceStore } from "@/lib/workspace/store";
 import { type ComponentNode, ComponentNodeView } from "./component-node";
+import { Inspector, useInspected } from "./inspector";
 import { liveBlocksOf, ProgramEditor } from "./program-editor";
 import {
   type EditMode,
   useWorkspaceSimulation,
 } from "./use-workspace-simulation";
 import { componentViews } from "./views";
+import {
+  ComponentTray,
+  GuestNotice,
+  modelDragType,
+  ProgramDialog,
+  type SaveStatus,
+  TitleBar,
+  type Tool,
+  Toolbar,
+  ZoomControls,
+} from "./workspace-chrome";
 import "./workspace-editor.css";
+import "./workspace-shell.css";
 
 const nodeTypes = { component: ComponentNodeView };
 
@@ -67,6 +71,9 @@ const palette: readonly ComponentModelId[] = [
 
 const deleteKeys = ["Backspace", "Delete"];
 
+/** The attribution moves into the zoom corner's shadow; React Flow's MIT licence allows hiding it. */
+const proOptions = { hideAttribution: true };
+
 /** Spreads Components placed in a row so they don't land exactly on top of each other. */
 const placementStagger = 24;
 
@@ -78,6 +85,12 @@ const guestRejectionDetail: Record<RejectionReason, string> = {
 };
 
 const rejectionToastMs = 6000;
+
+const guestStatus: SaveStatus = {
+  label: "Saved on this device",
+  detail: "Kept in this browser only",
+  tone: "on",
+};
 
 const netClass: Record<NetState | "unknown", string> = {
   "+24V": "net-24v",
@@ -96,9 +109,22 @@ type EditorProps = {
   openStore: () => WorkspaceStore;
   /** What happened to a saved document that couldn't be opened. */
   rejectionDetail: Record<RejectionReason, string>;
+  title: string;
+  /** Where the Back button leads. */
+  backHref: string;
+  status: SaveStatus;
+  /** Shows the notice that a Guest's Workspace stays in this browser. */
+  guest: boolean;
 };
 
-function Editor({ openStore, rejectionDetail }: EditorProps) {
+function Editor({
+  openStore,
+  rejectionDetail,
+  title,
+  backHref,
+  status,
+  guest,
+}: EditorProps) {
   const {
     workspace,
     snapshot,
@@ -106,9 +132,9 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     operate,
     undo: undoSimulation,
     redo: redoSimulation,
-    canUndo,
-    canRedo,
     restart,
+    running,
+    setRunning,
     downloaded,
     downloadResults,
     download,
@@ -136,7 +162,6 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     () => report(redoSimulation()),
     [redoSimulation, report],
   );
-  const clear = () => edit(emptyWorkspace);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -198,9 +223,31 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     [workspace.components, snapshot, selected, operate, downloaded],
   );
 
-  const selectedController = workspace.components.find(
-    (c) => c.model === "controller" && selected.has(c.id),
-  );
+  const inspectedId =
+    selected.size === 1
+      ? workspace.components.find((c) => selected.has(c.id))?.id
+      : undefined;
+  const { shown: shownId, leaving } = useInspected(inspectedId);
+  const inspection = useMemo(() => {
+    const component = workspace.components.find((c) => c.id === shownId);
+    return component
+      ? inspect(
+          workspace,
+          snapshot,
+          componentViews[component.model as ComponentModelId].ports.map(
+            (p) => p.name,
+          ),
+          component.id,
+        )
+      : undefined;
+  }, [workspace, snapshot, shownId]);
+  const inspectedController = workspace.components.find(
+    (c) => c.model === "controller" && c.id === inspectedId,
+  )?.id;
+  const [programFor, setProgramFor] = useState<string>();
+  const [programOpen, setProgramOpen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [tool, setTool] = useState<Tool>("select");
 
   const nets = useMemo(
     () => wireNets(workspace, snapshot),
@@ -333,163 +380,171 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
     );
   };
 
-  const deleteSelected = () => {
-    edit((current) => {
-      let next = current;
-      for (const id of selected) {
-        next = deleteComponent(disconnect(next, id), id);
-      }
-      return next;
-    });
-    setSelected(new Set());
+  const onDragOver = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes(modelDragType)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const onDrop = (event: React.DragEvent) => {
+    const model = event.dataTransfer.getData(modelDragType);
+    if (!(model in componentViews)) return;
+    event.preventDefault();
+    const view = componentViews[model as ComponentModelId];
+    const at = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    edit(
+      (current) =>
+        placeComponent(current, model as ComponentModelId, {
+          x: Math.round(at.x - view.width / 2),
+          y: Math.round(at.y - view.height / 2),
+        }).workspace,
+    );
+    setTrayOpen(false);
+  };
+
+  const controllers = workspace.components.filter(
+    (c) => c.model === "controller",
+  );
+  const programController = workspace.components.find(
+    (c) => c.model === "controller" && c.id === programFor,
+  );
+  const scanMs =
+    controllers.length > 0 ? catalog.controller.scanPeriodMs : undefined;
+
+  const openProgram = (controllerId: string | undefined) => {
+    setProgramFor(controllerId);
+    setProgramOpen(true);
+    setTrayOpen(false);
+  };
+
+  const toggleRun = () => {
+    if (!running) restart();
+    setRunning(!running);
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="m-0 rounded-panel border border-amber-lo bg-chip-amber px-4 py-2 text-[14px] text-amber-ink min-[900px]:hidden">
-        The Workspace editor works best on a larger screen.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="font-semibold text-[14px] text-ink-muted">Add</span>
-        {palette.map((model) => (
-          <Button key={model} onClick={() => place(model)}>
-            {componentViews[model].name}
-          </Button>
-        ))}
-        <span className="flex-1" />
-        <Button
-          size="icon"
-          aria-label="Undo"
-          title="Undo (Ctrl+Z)"
-          disabled={!canUndo}
-          onClick={undo}
-        >
-          <Undo2 aria-hidden="true" />
-        </Button>
-        <Button
-          size="icon"
-          aria-label="Redo"
-          title="Redo (Ctrl+Shift+Z)"
-          disabled={!canRedo}
-          onClick={redo}
-        >
-          <Redo2 aria-hidden="true" />
-        </Button>
-        <Button disabled={selected.size === 0} onClick={deleteSelected}>
-          Delete
-        </Button>
-        <AlertDialog>
-          <AlertDialogTrigger
-            render={<Button />}
-            disabled={
-              workspace.components.length === 0 && workspace.wires.length === 0
-            }
-          >
-            Clear
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogTitle>Clear the Workspace?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes every Component and Wire. You can bring them back
-              with Undo.
-            </AlertDialogDescription>
-            <AlertDialogActions>
-              <AlertDialogClose render={<Button />}>Cancel</AlertDialogClose>
-              <AlertDialogClose
-                render={<Button variant="attention" />}
-                onClick={clear}
-              >
-                Clear Workspace
-              </AlertDialogClose>
-            </AlertDialogActions>
-          </AlertDialogContent>
-        </AlertDialog>
-        <Button variant="primary" onClick={restart}>
-          Restart
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 gap-3">
-        <div
-          ref={canvasRef}
-          className="workspace-canvas relative min-h-[420px] flex-1 overflow-hidden rounded-panel shadow-well corner-metal well-ground [--dot-pitch:24px] [--dot-size:1.2px]"
-        >
-          <ReactFlow
-            aria-label="Workspace"
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            connectionMode={ConnectionMode.Loose}
-            deleteKeyCode={deleteKeys}
-          />
-          {(faulted.length > 0 ||
-            rejection !== undefined ||
-            loadRejection !== undefined) && (
-            <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-110 flex-col gap-2">
-              {loadRejection !== undefined && (
-                <Toast
-                  tone="fault"
-                  title="Your saved Workspace couldn't be opened"
-                  className="pointer-events-auto"
-                  onDismiss={dismissLoadRejection}
-                >
-                  {rejectionDetail[loadRejection]}
-                </Toast>
-              )}
-              {faulted.map((fault) => (
-                <Toast
-                  key={fault.component}
-                  tone="fault"
-                  title={`${fault.component} is in Fault`}
-                  className="pointer-events-auto"
-                >
-                  {fault.explanation}
-                </Toast>
-              ))}
-              {rejection !== undefined && (
-                <Toast
-                  tone="fault"
-                  title="That change was undone"
-                  className="pointer-events-auto"
-                  onDismiss={() => setRejection(undefined)}
-                >
-                  {rejection.message}
-                </Toast>
-              )}
-            </div>
+    <div
+      className={`ws workspace-canvas${running ? " running" : ""}${tool === "wire" ? " ws-wiring" : ""}`}
+      role="application"
+      aria-label="Workspace"
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      <ReactFlow
+        aria-label="Workspace canvas"
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        isValidConnection={isValidConnection}
+        connectionMode={ConnectionMode.Loose}
+        deleteKeyCode={deleteKeys}
+        nodesDraggable={tool === "select"}
+        proOptions={proOptions}
+      />
+      <TitleBar backHref={backHref} title={title} status={status} />
+      {inspection && (
+        <Inspector
+          inspection={inspection}
+          leaving={leaving}
+          programOpen={programOpen && programFor === inspection.id}
+          onClose={() => setSelected(new Set())}
+          onEditProgram={() => openProgram(inspection.id)}
+        />
+      )}
+      {guest && <GuestNotice />}
+      {(faulted.length > 0 ||
+        rejection !== undefined ||
+        loadRejection !== undefined) && (
+        <div className={`ws-toasts ${inspection ? "beside" : ""}`}>
+          {loadRejection !== undefined && (
+            <Toast
+              tone="fault"
+              title="Your saved Workspace couldn't be opened"
+              onDismiss={dismissLoadRejection}
+            >
+              {rejectionDetail[loadRejection]}
+            </Toast>
+          )}
+          {faulted.map((fault) => (
+            <Toast
+              key={fault.component}
+              tone="fault"
+              title={`${fault.component} is in Fault`}
+            >
+              {fault.explanation}
+            </Toast>
+          ))}
+          {rejection !== undefined && (
+            <Toast
+              tone="fault"
+              title="That change was undone"
+              onDismiss={() => setRejection(undefined)}
+            >
+              {rejection.message}
+            </Toast>
           )}
         </div>
-        {selectedController && (
-          <div className="flex w-[min(460px,45%)] min-w-80 flex-col">
+      )}
+      {trayOpen && <ComponentTray models={palette} place={place} />}
+      {programOpen && (
+        <ProgramDialog onClose={() => setProgramOpen(false)}>
+          {programController ? (
             <ProgramEditor
-              controllerId={selectedController.id}
-              program={selectedController.program}
+              controllerId={programController.id}
+              program={programController.program}
               changed={isChanged(
-                selectedController.program,
-                downloaded[selectedController.id],
+                programController.program,
+                downloaded[programController.id],
               )}
-              result={downloadResults[selectedController.id]}
-              live={liveBlocksOf(snapshot?.components[selectedController.id])}
+              result={downloadResults[programController.id]}
+              live={liveBlocksOf(snapshot?.components[programController.id])}
               onChange={(change) =>
                 edit((current) => {
                   const controller = current.components.find(
-                    (c) => c.id === selectedController.id,
+                    (c) => c.id === programController.id,
                   );
                   return setProgram(
                     current,
-                    selectedController.id,
+                    programController.id,
                     change(controller?.program ?? emptyProgram()),
                   );
                 })
               }
-              onDownload={() => download(selectedController.id)}
+              onDownload={() => download(programController.id)}
             />
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className="dlg-empty">
+              Select a Controller on the Workspace to edit the Program it runs.
+            </div>
+          )}
+        </ProgramDialog>
+      )}
+      <Toolbar
+        tool={tool}
+        onTool={setTool}
+        trayOpen={trayOpen}
+        onTray={() => {
+          setTrayOpen(!trayOpen);
+          setProgramOpen(false);
+        }}
+        programOpen={programOpen}
+        onProgram={() =>
+          programOpen
+            ? setProgramOpen(false)
+            : openProgram(
+                inspectedController ??
+                  (controllers.length === 1 ? controllers[0]?.id : undefined),
+              )
+        }
+        place={place}
+        running={running}
+        onRun={toggleRun}
+        scanMs={scanMs}
+      />
+      <ZoomControls />
     </div>
   );
 }
@@ -501,10 +556,21 @@ function Editor({ openStore, rejectionDetail }: EditorProps) {
 export function WorkspaceEditor({
   openStore = openGuestWorkspaceStore,
   rejectionDetail = guestRejectionDetail,
+  title = "Untitled Workspace",
+  backHref = "/",
+  status = guestStatus,
+  guest = true,
 }: Partial<EditorProps>) {
   return (
     <ReactFlowProvider>
-      <Editor openStore={openStore} rejectionDetail={rejectionDetail} />
+      <Editor
+        openStore={openStore}
+        rejectionDetail={rejectionDetail}
+        title={title}
+        backHref={backHref}
+        status={status}
+        guest={guest}
+      />
     </ReactFlowProvider>
   );
 }

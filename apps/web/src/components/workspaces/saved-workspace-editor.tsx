@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
+import type { SaveStatus } from "@/components/workspace/workspace-chrome";
 import { WorkspaceEditor } from "@/components/workspace/workspace-editor";
 import { apiErrorMessage } from "@/lib/api-error";
 import { createApiWorkspaceStore } from "@/lib/workspace/api-store";
@@ -25,11 +26,19 @@ const rejectionDetail: Record<RejectionReason, string> = {
 
 type SaveState = "idle" | "saved" | "saving" | "failed";
 
-const saveLabel: Record<SaveState, string> = {
-  idle: "",
-  saved: "All changes saved",
-  saving: "Saving…",
-  failed: "Not saved. Check your connection; the next change tries again.",
+const saveStatus: Record<SaveState, SaveStatus> = {
+  idle: { label: "Saved", detail: "Saved to your Account", tone: "on" },
+  saved: {
+    label: "All changes saved",
+    detail: "Saved to your Account",
+    tone: "on",
+  },
+  saving: { label: "Saving…", detail: "Saving to your Account", tone: "off" },
+  failed: {
+    label: "Not saved",
+    detail: "Check your connection; the next change tries again.",
+    tone: "fault",
+  },
 };
 
 function Editor({ saved }: { saved: WorkspaceResponse }) {
@@ -56,33 +65,16 @@ function Editor({ saved }: { saved: WorkspaceResponse }) {
   );
 
   return (
-    <PageFrame
-      title={saved.name}
-      aside={
-        <>
-          <Link
-            href="/workspaces"
-            className="font-semibold text-[15px] underline-offset-4 hover:underline"
-          >
-            Your Workspaces
-          </Link>
-          <output
-            className={
-              saveState === "failed"
-                ? "text-[14px] text-destructive"
-                : "text-[14px] text-ink-muted"
-            }
-          >
-            {saveLabel[saveState]}
-          </output>
-        </>
-      }
-    >
+    <main className="h-svh">
       <WorkspaceEditor
         openStore={openStore}
         rejectionDetail={rejectionDetail}
+        title={saved.name}
+        backHref="/workspaces"
+        status={saveStatus[saveState]}
+        guest={false}
       />
-    </PageFrame>
+    </main>
   );
 }
 

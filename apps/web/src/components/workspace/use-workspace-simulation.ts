@@ -61,6 +61,9 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   );
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>();
   const [loadRejection, setLoadRejection] = useState<RejectionReason>();
+  const [running, setRunning] = useState(true);
+  const runningRef = useRef(running);
+  runningRef.current = running;
 
   /** Operating a Component changes only the Simulation, never the document or its history. */
   const operate = useCallback(
@@ -102,7 +105,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     let lastJson = "";
     const tick = (now: number) => {
       const simulation = session.simulation;
-      simulation.step(frameStepMs(previous, now));
+      if (runningRef.current) simulation.step(frameStepMs(previous, now));
       const next = simulation.snapshot();
       const json = JSON.stringify(next);
       if (json !== lastJson) {
@@ -131,6 +134,9 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     canUndo: canUndo(history),
     canRedo: canRedo(history),
     restart,
+    /** Whether simulated time advances; Stop freezes the circuit as it is. */
+    running,
+    setRunning,
     downloaded,
     downloadResults,
     download,
