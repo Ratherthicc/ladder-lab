@@ -24,6 +24,23 @@ export type { EditMode } from "@/lib/workspace/editing-session";
 /** Long enough that a drag or a burst of edits is saved once, not on every frame. */
 const saveDelayMs = 500;
 
+/** Reuses each Component's previous snapshot when it is unchanged, so only Components that changed re-render. */
+function keepUnchanged(
+  previous: SimulationSnapshot | undefined,
+  next: SimulationSnapshot,
+): SimulationSnapshot {
+  if (!previous) return next;
+  const components: SimulationSnapshot["components"] = {};
+  for (const [id, component] of Object.entries(next.components)) {
+    const before = previous.components[id];
+    components[id] =
+      before && JSON.stringify(before) === JSON.stringify(component)
+        ? before
+        : component;
+  }
+  return { ...next, components };
+}
+
 /** `openStore` runs once, after mount, so it may touch browser-only storage. */
 export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   const storeRef = useRef<WorkspaceStore | null>(null);
@@ -61,6 +78,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
   );
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>();
   const [loadRejection, setLoadRejection] = useState<RejectionReason>();
+  const [opened, setOpened] = useState(false);
   const [running, setRunning] = useState(true);
   const runningRef = useRef(running);
   runningRef.current = running;
@@ -87,6 +105,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
     void store.load().then((result) => {
       if (result.status === "rejected") setLoadRejection(result.reason);
       if (result.status === "loaded") session.load(result.workspace);
+      setOpened(true);
     });
   }, [openStore, session]);
 
@@ -110,7 +129,7 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
       const json = JSON.stringify(next);
       if (json !== lastJson) {
         lastJson = json;
-        setSnapshot(next);
+        setSnapshot((previous) => keepUnchanged(previous, next));
       }
       previous = now;
       frame = requestAnimationFrame(tick);
@@ -126,6 +145,8 @@ export function useWorkspaceSimulation(openStore: () => WorkspaceStore) {
 
   return {
     workspace: history.present,
+    /** Turns true once the saved document has been read, whether or not there was one. */
+    opened,
     snapshot,
     edit: session.edit,
     operate,

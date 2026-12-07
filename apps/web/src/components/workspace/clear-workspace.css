@@ -1,0 +1,271 @@
+/** The Esc-hold meter and the Clear Workspace dialog, from the "Three beats" design. */
+.ws .clear-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(40, 18, 16, 0.3),
+    rgba(40, 18, 16, 0.62)
+  );
+  transition: opacity 0.25s ease;
+}
+
+.ws .clear-hold {
+  position: absolute;
+  z-index: 21;
+  left: 50%;
+  top: 50%;
+  width: 148px;
+  height: 148px;
+  margin: -74px 0 0 -74px;
+  transform: scale(0.7);
+  pointer-events: none;
+}
+
+.ws .clear-hold.leaving {
+  animation: clear-hold-out 0.18s ease-in forwards;
+}
+
+.ws .clear-hold > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ws .clear-hold circle {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.ws .clear-hold .track {
+  stroke: rgba(255, 252, 250, 0.25);
+}
+
+.ws .clear-hold .fill {
+  stroke: #ff8a7f;
+}
+
+.ws .clear-hold .disc {
+  position: absolute;
+  inset: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #fffcfa;
+  color: #b8302c;
+  box-shadow: 0 12px 30px rgba(40, 18, 16, 0.3);
+}
+
+.ws .clear-hold .disc.beat {
+  animation: clear-beat 0.22s ease-out;
+}
+
+.ws .clear-hold .can {
+  display: grid;
+}
+
+.ws .clear-hold .can.shake {
+  animation: clear-shake 0.14s linear infinite;
+}
+
+.ws .clear-dlg {
+  position: absolute;
+  z-index: 21;
+  left: 50%;
+  top: 50%;
+  width: min(420px, calc(100% - 32px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 32px 0;
+  overflow: hidden;
+  text-align: center;
+  color: #27211b;
+  background: #fffcfa;
+  border: 1px solid #e6d6d1;
+  border-radius: 22px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 3px 0 #ece0dc,
+    0 30px 60px rgba(60, 20, 18, 0.24);
+  transform: translate(-50%, -50%);
+  animation: ws-dlg-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+.ws .clear-dlg .badge {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #fbe7e3;
+  color: #b8302c;
+  box-shadow: 0 0 0 8px #fdf3f0;
+}
+
+.ws .clear-dlg h2 {
+  margin: 0 0 10px;
+  font-size: 23px;
+  line-height: 1.2;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.005em;
+}
+
+.ws .clear-dlg p {
+  margin: 0;
+}
+
+.ws .clear-dlg #clear-dlg-desc {
+  max-width: 30ch;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: #6a5f59;
+}
+
+.ws .clear-dlg .actions {
+  align-self: stretch;
+  display: flex;
+  gap: 12px;
+  margin: 28px 0 24px;
+}
+
+.ws .clear-dlg .actions button {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  line-height: 1;
+  border-radius: 12px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.ws .clear-dlg .actions button:active {
+  transform: translateY(1px);
+}
+
+.ws .clear-dlg .actions button:focus-visible {
+  outline: 2px solid #27211b;
+  outline-offset: 3px;
+}
+
+.ws .clear-dlg .keep {
+  color: #27211b;
+  background: #fff;
+  border: 1px solid #ddd3cd;
+  box-shadow: 0 1px 2px rgba(46, 40, 33, 0.08);
+}
+
+.ws .clear-dlg .clear {
+  padding-bottom: 3px;
+  color: #fff;
+  background: linear-gradient(180deg, #d0423d, #c03531 55%, #a92d2a);
+  border: 1px solid rgba(46, 40, 33, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -3px 0 rgba(46, 40, 33, 0.16),
+    0 2px 3px rgba(46, 40, 33, 0.18);
+}
+
+.ws .clear-dlg .tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 6px;
+  margin: 0 -32px;
+  padding: 14px 32px;
+  border-top: 1px solid #f0e4df;
+  background: #faf3ef;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #7d716a;
+}
+
+.ws .clear-dlg kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #e0d6d1;
+  box-shadow: 0 1px 0 #e0d6d1;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #574c47;
+}
+
+@keyframes clear-hold-out {
+  to {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes clear-beat {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes clear-shake {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25% {
+    rotate: -7deg;
+  }
+  75% {
+    rotate: 7deg;
+  }
+}
+/** The Program key, in the red of the Stop key. */
+.ws .prog.clr {
+  color: #fff;
+  border-color: rgba(46, 40, 33, 0.35);
+  background: linear-gradient(180deg, #d24a45, #c03531 55%, #a82d2a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 4px 0 #8a2522,
+    0 4px 0 1px rgba(46, 40, 33, 0.35);
+}
+
+.ws .prog.clr:hover:not(:disabled) {
+  background: linear-gradient(180deg, #dc534e, #c83a36 55%, #ae2f2c);
+}
+
+.ws .prog.clr:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.3),
+    0 1px 0 #8a2522;
+}
+
+.ws .prog.clr:disabled {
+  cursor: default;
+  color: #f8ece9;
+  background: linear-gradient(180deg, #ddb2ae, #d2a39f);
+  border-color: rgba(46, 40, 33, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 #bf928e;
+}
+
+.ws .prog.clr:disabled:active {
+  transform: none;
+}

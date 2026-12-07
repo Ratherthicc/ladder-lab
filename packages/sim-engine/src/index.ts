@@ -15,7 +15,7 @@ export {
   type WorkspaceError,
   type WorkspaceErrorCode,
 } from "./errors";
-export type { NetSnapshot, NetState } from "./nets";
+export { type NetSnapshot, type NetState, netStateOf } from "./nets";
 export {
   type Coil,
   type CoilKind,
@@ -48,6 +48,7 @@ export {
 export {
   type PortRef,
   type Wire,
+  type WireRoute,
   WORKSPACE_VERSION,
   type Workspace,
   type WorkspaceComponent,

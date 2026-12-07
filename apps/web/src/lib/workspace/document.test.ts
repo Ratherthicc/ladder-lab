@@ -6,7 +6,9 @@ import {
   emptyWorkspace,
   moveComponent,
   placeComponent,
+  setPortSide,
   setProgram,
+  setWireRoute,
 } from "./document";
 
 const at = { x: 0, y: 0 };
@@ -92,6 +94,19 @@ describe("moving Components", () => {
       at,
       { x: 120, y: 60 },
     ]);
+  });
+});
+
+describe("moving a socket strip", () => {
+  it("sets only that Component's Port side and keeps its Wires", () => {
+    const wired = connected(
+      placed("power-supply-24v", "lamp"),
+      ["PS1", "+24V"],
+      ["H1", "X1"],
+    );
+    const moved = setPortSide(wired, "H1", "top");
+    expect(moved.components.map((c) => c.portSide)).toEqual([undefined, "top"]);
+    expect(moved.wires).toEqual(wired.wires);
   });
 });
 
@@ -242,5 +257,23 @@ describe("Programs", () => {
       { id: "K1", model: "controller", position: at, program },
       { id: "H1", model: "lamp", position: at },
     ]);
+  });
+});
+
+describe("routing Wires by hand", () => {
+  const wired = connected(
+    placed("power-supply-24v", "lamp"),
+    ["PS1", "+24V"],
+    ["H1", "X1"],
+  );
+
+  it("pins the Wire's run where it was dragged", () => {
+    const pinned = setWireRoute(wired, "W1", { kind: "vertical", x: 40 });
+    expect(pinned.wires[0]?.route).toEqual({ kind: "vertical", x: 40 });
+  });
+
+  it("drops the pin when handed back to the editor", () => {
+    const pinned = setWireRoute(wired, "W1", { kind: "vertical", x: 40 });
+    expect(setWireRoute(pinned, "W1", undefined)).toEqual(wired);
   });
 });

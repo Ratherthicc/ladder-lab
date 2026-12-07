@@ -9,7 +9,7 @@ import type {
 } from "@ladderlab/sim-engine";
 import type * as React from "react";
 import { PilotLight } from "@/components/ui/pilot-light";
-import { Plate } from "@/components/ui/plate";
+import { Icon, modelIcon } from "./model-icon";
 import {
   PushButtonCap,
   RunStopSwitch,
@@ -40,6 +40,10 @@ export interface DrawingProps<Id extends ComponentModelId> {
   operate?: (action: ComponentAction) => void;
   /** Whether the Component's edited Program differs from the one it last accepted. */
   programChanged?: boolean;
+  /** Where the Ports sit right now, which may be a socket strip still being dragged. */
+  ports: readonly PortPlacement[];
+  /** Reports the edge a dragged socket strip points at; `done` once it is let go. */
+  movePorts?: (side: PortSide, done: boolean) => void;
 }
 
 export interface ComponentView<Id extends ComponentModelId> {
@@ -47,111 +51,311 @@ export interface ComponentView<Id extends ComponentModelId> {
   name: string;
   width: number;
   height: number;
+  /** Where the Ports sit when the Component has no `portSide` of its own. */
   ports: readonly PortPlacement[];
+  /** Places the Ports on another edge; missing where they can't move, as on the Controller. */
+  portsOn?: (side: PortSide) => readonly PortPlacement[];
   Drawing: (props: DrawingProps<Id>) => React.ReactNode;
 }
 
-function Housing({
-  designation,
-  className,
-  children,
-}: {
-  designation: string;
-  className?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`relative flex size-full flex-col items-center rounded-[14px] border border-card-edge bg-linear-to-b from-card-top to-card-bottom shadow-card corner-metal ${className ?? ""}`}
-    >
-      <Plate size="sm" className="mt-2.5">
-        {designation}
-      </Plate>
-      {children}
-    </div>
+/** Where a Component's Ports sit, honouring its `portSide` when its view lets them move. */
+export function placedPorts(
+  model: ComponentModelId,
+  side: PortSide | undefined,
+): readonly PortPlacement[] {
+  const view = componentViews[model] as ComponentView<ComponentModelId>;
+  return side && view.portsOn ? view.portsOn(side) : view.ports;
+}
+
+const keySize = 160;
+/** How far above the key's top edge the name starts, mirroring its gap below the key. */
+const nameAbove = 32;
+const socketPitch = 36;
+const socketStripPadding = 21;
+/** Distance from the key edge to the middle of a Port's name. */
+const labelInset = { across: 30, along: 40 };
+
+/** Stacks Ports down one side edge, `socketPitch` apart, starting at `firstY`. */
+function socketColumn(
+  names: readonly string[],
+  side: "left" | "right",
+  width: number,
+  firstY: number,
+): PortPlacement[] {
+  return names.map((name, i) => ({
+    name,
+    x: side === "left" ? 0 : width,
+    y: firstY + socketPitch * i,
+    side,
+  }));
+}
+
+/** Ports centred along any one edge of a standard key. */
+function keySockets(names: readonly string[], side: PortSide) {
+  const first = (keySize - socketPitch * (names.length - 1)) / 2;
+  if (side === "left" || side === "right") {
+    return socketColumn(names, side, keySize, first);
+  }
+  return names.map(
+    (name, i): PortPlacement => ({
+      name,
+      x: first + socketPitch * i,
+      y: side === "top" ? 0 : keySize,
+      side,
+    }),
   );
 }
 
-function PortLabel({ port }: { port: PortPlacement }) {
-  const above = port.side === "bottom";
+/** A standard key's Ports, on the right unless moved, and free to move to any edge. */
+function movableSockets(names: readonly string[], side: PortSide = "right") {
+  return {
+    ports: keySockets(names, side),
+    portsOn: (to: PortSide) => keySockets(names, to),
+  };
+}
+
+/** The key edge nearest the pointer, judged against the key's own proportions. */
+function sideTowards(event: React.PointerEvent, key: Element): PortSide {
+  const box = key.getBoundingClientRect();
+  const dx = (event.clientX - (box.left + box.width / 2)) / box.width;
+  const dy = (event.clientY - (box.top + box.height / 2)) / box.height;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "bottom" : "top";
+}
+
+function SocketStrip({
+  side,
+  ports,
+  movePorts,
+}: {
+  side: PortSide;
+  ports: readonly PortPlacement[];
+  movePorts: ((side: PortSide, done: boolean) => void) | undefined;
+}) {
+  const across = side === "left" || side === "right";
+  const along = ports.map((p) => (across ? p.y : p.x));
+  const start = Math.min(...along) - socketStripPadding;
+  const length = Math.max(...along) + socketStripPadding - start;
+  const edge = across ? ports[0]?.x : ports[0]?.y;
+  const style: React.CSSProperties = across
+    ? { left: edge, top: start, height: length }
+    : { top: edge, left: start, width: length };
+  if (!movePorts) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`socket-strip ${across ? "" : "horizontal"}`}
+        style={style}
+      />
+    );
+  }
+  const key = (event: React.SyntheticEvent) =>
+    (event.currentTarget as Element).closest(".component-key");
+  const arrows: Record<string, PortSide> = {
+    ArrowUp: "top",
+    ArrowRight: "right",
+    ArrowDown: "bottom",
+    ArrowLeft: "left",
+  };
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a button can't take arrow keys and a drag the same way
     <span
-      aria-hidden="true"
-      className="absolute -translate-x-1/2 font-mono text-[10px] text-ink-label leading-none"
-      style={{ left: port.x, top: above ? port.y - 20 : port.y + 10 }}
-    >
-      {port.name}
+      role="button"
+      tabIndex={0}
+      aria-label="Move Ports to another edge with the arrow keys"
+      className={`socket-strip movable nodrag nopan ${across ? "" : "horizontal"}`}
+      style={style}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const box = key(event);
+        if (box && event.currentTarget.hasPointerCapture(event.pointerId)) {
+          movePorts(sideTowards(event, box), false);
+        }
+      }}
+      onPointerUp={(event) => {
+        const box = key(event);
+        if (box) movePorts(sideTowards(event, box), true);
+      }}
+      onPointerCancel={() => movePorts(side, true)}
+      onKeyDown={(event) => {
+        const to = arrows[event.key];
+        if (!to) return;
+        event.preventDefault();
+        event.stopPropagation();
+        movePorts(to, true);
+      }}
+    />
+  );
+}
+
+/** The dark strips the Port handles sit in, one per side, with each Port's name inside the key. */
+function Sockets({
+  ports,
+  lamps,
+  movePorts,
+}: {
+  ports: readonly PortPlacement[];
+  lamps?: Record<string, boolean>;
+  movePorts?: (side: PortSide, done: boolean) => void;
+}) {
+  const sides = (["top", "right", "bottom", "left"] as const).filter((side) =>
+    ports.some((port) => port.side === side),
+  );
+  return (
+    <>
+      {sides.map((side) => (
+        <SocketStrip
+          key={movePorts ? "movable" : side}
+          side={side}
+          ports={ports.filter((p) => p.side === side)}
+          movePorts={movePorts}
+        />
+      ))}
+      {ports.map((port) => {
+        const lamp = lamps?.[port.name];
+        const led = lamp !== undefined && (
+          <PilotLight
+            state={lamp ? "on" : "off"}
+            size={10}
+            label={`${port.name} ${lamp ? "on" : "off"}`}
+          />
+        );
+        return (
+          <span
+            key={port.name}
+            className="port-label"
+            style={
+              {
+                left: { left: port.x + labelInset.across, top: port.y },
+                right: { right: labelInset.across, top: port.y },
+                top: {
+                  left: port.x,
+                  top: port.y + labelInset.along,
+                  transform: "translate(-50%, -50%)",
+                },
+                bottom: {
+                  left: port.x,
+                  top: port.y - labelInset.along,
+                  transform: "translate(-50%, -50%)",
+                },
+              }[port.side]
+            }
+          >
+            {port.side === "right" && led}
+            <span aria-hidden="true">{port.name}</span>
+            {port.side === "left" && led}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function Key({
+  designation,
+  height,
+  className,
+  portSide,
+  children,
+}: {
+  designation: string;
+  height: number;
+  className?: string;
+  /**
+   * Moves the legends clear of a socket strip on the top or bottom edge. With Ports on the bottom
+   * the name goes above the key, since the Wires leaving them run through the space below.
+   */
+  portSide?: PortSide;
+  children?: React.ReactNode;
+}) {
+  return (
+    <>
+      <div
+        className={`component-key ${portSide ? `ports-${portSide}` : ""} ${className ?? ""}`}
+      >
+        {children}
+      </div>
+      <span
+        className="component-name"
+        style={{ top: portSide === "bottom" ? -nameAbove : height + 22 }}
+      >
+        {designation}
+      </span>
+    </>
+  );
+}
+
+function KeyIcon({
+  model,
+  size = 52,
+}: {
+  model: ComponentModelId;
+  size?: number;
+}) {
+  return (
+    <span className="component-key-icon">
+      <Icon size={size} stroke={1.8}>
+        {modelIcon[model]}
+      </Icon>
     </span>
   );
 }
 
-const powerSupplyPorts: readonly PortPlacement[] = [
-  { name: "+24V", x: 38, y: 110, side: "bottom" },
-  { name: "0V", x: 102, y: 110, side: "bottom" },
-];
+const powerSupplySockets = movableSockets(["+24V", "0V"]);
 
 const powerSupply: ComponentView<"power-supply-24v"> = {
   name: "Power supply",
-  width: 140,
-  height: 110,
-  ports: powerSupplyPorts,
-  Drawing: ({ designation, snapshot }) => {
+  width: keySize,
+  height: keySize,
+  ...powerSupplySockets,
+  Drawing: ({ designation, snapshot, ports, movePorts }) => {
     const fault = snapshot?.fault ?? false;
     return (
-      <Housing designation={designation}>
-        <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] text-ink-label">
+      <Key designation={designation} height={keySize} portSide={ports[0]?.side}>
+        <KeyIcon model="power-supply-24v" />
+        <Sockets ports={ports} movePorts={movePorts} />
+        <span className="key-legend start flex items-center gap-1.5">
           <PilotLight
             state={fault ? "fault" : "on"}
             size={10}
             label={fault ? "Fault" : "Output on"}
           />
           {fault ? "FAULT" : "DC OK"}
-        </div>
-        <span className="mt-1 font-semibold text-[13px]">24 V DC</span>
-        {powerSupplyPorts.map((port) => (
-          <PortLabel key={port.name} port={port} />
-        ))}
-      </Housing>
+        </span>
+      </Key>
     );
   },
 };
 
-const lampPorts: readonly PortPlacement[] = [
-  { name: "X1", x: 28, y: 0, side: "top" },
-  { name: "X2", x: 72, y: 0, side: "top" },
-];
+const lampSockets = movableSockets(["X1", "X2"], "left");
 
 const lamp: ComponentView<"lamp"> = {
   name: "Lamp",
-  width: 100,
-  height: 110,
-  ports: lampPorts,
-  Drawing: ({ designation, snapshot }) => {
+  width: keySize,
+  height: keySize,
+  ...lampSockets,
+  Drawing: ({ designation, snapshot, ports, movePorts }) => {
     const lit = snapshot?.lit ?? false;
     return (
-      <Housing designation={designation} className="justify-end pb-3">
-        {lampPorts.map((port) => (
-          <PortLabel key={port.name} port={port} />
-        ))}
-        <PilotLight
-          state={lit ? "attention" : "off"}
-          size={40}
-          label={lit ? "Lamp lit" : "Lamp off"}
-          className={
-            lit
-              ? "shadow-[0_0_18px_6px_rgb(251_192_78/0.55),inset_0_-2px_2px_rgb(46_40_33/0.18)]"
-              : undefined
-          }
-        />
-      </Housing>
+      <Key
+        designation={designation}
+        height={keySize}
+        className={lit ? "lit" : undefined}
+        portSide={ports[0]?.side}
+      >
+        <span role="img" aria-label={lit ? "Lamp lit" : "Lamp off"}>
+          <KeyIcon model="lamp" />
+        </span>
+        <Sockets ports={ports} movePorts={movePorts} />
+      </Key>
     );
   },
 };
 
-const switchPorts: readonly PortPlacement[] = [
-  { name: "1", x: 28, y: 0, side: "top" },
-  { name: "2", x: 72, y: 0, side: "top" },
-];
+const switchSockets = movableSockets(["1", "2"]);
 
 /** Both push button Component Models share one drawing, so it takes either snapshot. */
 type PushButtonDrawingProps = Omit<
@@ -162,122 +366,111 @@ type PushButtonDrawingProps = Omit<
 };
 
 function pushButtonView<Id extends "push-button" | "push-button-nc">({
+  model,
   name,
   contact,
   colour,
 }: {
+  model: Id;
   name: string;
   contact: string;
   colour: "green" | "red";
 }): ComponentView<Id> {
   return {
     name,
-    width: 100,
-    height: 110,
-    ports: switchPorts,
-    Drawing: ({ designation, snapshot, operate }: PushButtonDrawingProps) => (
-      <Housing designation={designation} className="justify-end gap-1 pb-2">
-        {switchPorts.map((port) => (
-          <PortLabel key={port.name} port={port} />
-        ))}
+    width: keySize,
+    height: keySize,
+    ...switchSockets,
+    Drawing: ({
+      designation,
+      snapshot,
+      operate,
+      ports,
+      movePorts,
+    }: PushButtonDrawingProps) => (
+      <Key designation={designation} height={keySize} portSide={ports[0]?.side}>
+        <span aria-hidden="true" className="key-legend start">
+          {contact}
+        </span>
         <PushButtonCap
           label={`${designation} push button`}
           colour={colour}
           pressed={snapshot?.pressed ?? false}
           operate={operate}
-        />
-        <span className="font-mono text-[10px] text-ink-label leading-none">
-          {contact}
-        </span>
-      </Housing>
+        >
+          <Icon size={52} stroke={1.8}>
+            {modelIcon[model]}
+          </Icon>
+        </PushButtonCap>
+        <Sockets ports={ports} movePorts={movePorts} />
+      </Key>
     ),
   };
 }
 
 const selectorSwitch: ComponentView<"selector-switch"> = {
   name: "Selector switch",
-  width: 100,
-  height: 110,
-  ports: switchPorts,
-  Drawing: ({ designation, snapshot, operate }) => {
-    const on = snapshot?.position === "on";
-    return (
-      <Housing designation={designation} className="justify-end gap-1 pb-2">
-        {switchPorts.map((port) => (
-          <PortLabel key={port.name} port={port} />
-        ))}
-        <SelectorKnob
-          label={`${designation} selector switch`}
-          on={on}
-          operate={operate}
-        />
-        <span
-          aria-hidden="true"
-          className="flex w-16 justify-between font-mono text-[10px] text-ink-label leading-none"
-        >
-          <span className={on ? undefined : "font-bold text-graphite"}>0</span>
-          <span className={on ? "font-bold text-graphite" : undefined}>1</span>
-        </span>
-      </Housing>
-    );
-  },
+  width: keySize,
+  height: keySize,
+  ...switchSockets,
+  Drawing: ({ designation, snapshot, operate, ports, movePorts }) => (
+    <Key designation={designation} height={keySize} portSide={ports[0]?.side}>
+      <span aria-hidden="true" className="key-legend start">
+        OFF
+      </span>
+      <span aria-hidden="true" className="key-legend end">
+        ON
+      </span>
+      <SelectorKnob
+        label={`${designation} selector switch`}
+        on={snapshot?.position === "on"}
+        operate={operate}
+      />
+      <Sockets ports={ports} movePorts={movePorts} />
+    </Key>
+  ),
 };
-
-const portPitch = 28;
 
 const controllerInputs = Array.from({ length: 8 }, (_, i) => `I${i}`);
 const controllerOutputs = Array.from({ length: 4 }, (_, i) => `Q${i}`);
-const controllerWidth = 340;
-const controllerHeight = 180;
+const controllerWidth = 300;
+const controllerHeight = 400;
 
-/** Supply and inputs along the top, outputs along the bottom, as on a compact Controller's terminals. */
+/** Supply and inputs down the left edge, outputs down the right, so signals flow left to right. */
 const controllerPorts: readonly PortPlacement[] = [
-  ...["+24V", "0V", ...controllerInputs].map(
-    (name, i): PortPlacement => ({
-      name,
-      x: portPitch * (i + 1) + (i >= 2 ? portPitch / 2 : 0),
-      y: 0,
-      side: "top",
-    }),
+  ...socketColumn(
+    ["+24V", "0V", ...controllerInputs],
+    "left",
+    controllerWidth,
+    38,
   ),
-  ...controllerOutputs.map(
-    (name, i): PortPlacement => ({
-      name,
-      x: controllerWidth - portPitch * (controllerOutputs.length - i),
-      y: controllerHeight,
-      side: "bottom",
-    }),
-  ),
+  ...socketColumn(controllerOutputs, "right", controllerWidth, 146),
 ];
 
-function IoLamps({
-  names,
-  states,
-  heading,
+function ioLamps(
+  names: readonly string[],
+  states: readonly boolean[] | undefined,
+): Record<string, boolean> {
+  return Object.fromEntries(
+    names.map((name, i) => [name, states?.[i] ?? false]),
+  );
+}
+
+/** A status light whose halo fades in and out, so a change of mode is seen as well as shown. */
+function ModeLamp({
+  state,
+  label,
+  children,
 }: {
-  names: readonly string[];
-  states: readonly boolean[] | undefined;
-  heading: string;
+  state: "on" | "attention" | "off";
+  label: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-4 font-mono text-[9px] text-ink-label">{heading}</span>
-      {names.map((name, i) => {
-        const on = states?.[i] ?? false;
-        return (
-          <span key={name} className="flex flex-col items-center gap-0.5">
-            <PilotLight
-              state={on ? "on" : "off"}
-              size={9}
-              label={`${name} ${on ? "on" : "off"}`}
-            />
-            <span className="font-mono text-[8px] text-ink-label leading-none">
-              {name.slice(1)}
-            </span>
-          </span>
-        );
-      })}
-    </div>
+    <span className="mode-lamp" data-state={state}>
+      <PilotLight state={state} size={10} label={label} />
+      {children}
+    </span>
   );
 }
 
@@ -286,56 +479,48 @@ const controller: ComponentView<"controller"> = {
   width: controllerWidth,
   height: controllerHeight,
   ports: controllerPorts,
-  Drawing: ({ designation, snapshot, operate, programChanged }) => {
+  Drawing: ({ designation, snapshot, operate, programChanged, ports }) => {
     const powered = snapshot?.powered ?? false;
     const running = (snapshot?.mode ?? "run") === "run";
     return (
-      <Housing designation={designation} className="pt-5">
-        {controllerPorts.map((port) => (
-          <PortLabel key={port.name} port={port} />
-        ))}
-        <div className="mt-2 flex w-full items-center gap-3 px-4">
-          <span className="flex items-center gap-1 font-mono text-[9px] text-ink-label">
-            <PilotLight
-              state={powered ? "on" : "off"}
-              size={9}
-              label={powered ? "Powered" : "Not powered"}
-            />
-            PWR
-          </span>
-          <span className="flex items-center gap-1 font-mono text-[9px] text-ink-label">
-            <PilotLight
-              state={powered ? (running ? "on" : "attention") : "off"}
-              size={9}
-              label={running ? "Mode RUN" : "Mode STOP"}
-            />
-            {running ? "RUN" : "STOP"}
-          </span>
-          <span className="flex-1" />
-          <RunStopSwitch
-            label={`${designation} RUN/STOP switch`}
-            running={running}
-            operate={operate}
-          />
-        </div>
-        <div className="mt-2 flex w-full flex-col gap-1.5 px-4">
-          <IoLamps
-            names={controllerInputs}
-            states={snapshot?.inputs}
-            heading="I"
-          />
-          <IoLamps
-            names={controllerOutputs}
-            states={snapshot?.outputs}
-            heading="Q"
-          />
-        </div>
+      <Key designation={designation} height={controllerHeight} className="dark">
+        <KeyIcon model="controller" size={64} />
+        <Sockets
+          ports={ports}
+          lamps={{
+            ...ioLamps(controllerInputs, snapshot?.inputs),
+            ...ioLamps(controllerOutputs, snapshot?.outputs),
+          }}
+        />
         {programChanged && (
-          <span className="absolute bottom-6 left-3 rounded-[6px] border border-amber-lo bg-chip-amber px-1.5 py-0.5 text-[10px] text-amber-ink">
+          <span className="absolute top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-[6px] border border-amber-lo bg-chip-amber px-1.5 py-0.5 text-[10px] text-amber-ink">
             Changed, not Downloaded
           </span>
         )}
-      </Housing>
+        <div className="controller-mode">
+          <div className="mode-strip">
+            <RunStopSwitch
+              label={`${designation} RUN/STOP switch`}
+              running={running}
+              operate={operate}
+            />
+          </div>
+          <div className="controller-mode-lamps">
+            <ModeLamp
+              state={powered ? "on" : "off"}
+              label={powered ? "Powered" : "Not powered"}
+            >
+              PWR
+            </ModeLamp>
+            <ModeLamp
+              state={powered ? (running ? "on" : "attention") : "off"}
+              label={running ? "Mode RUN" : "Mode STOP"}
+            >
+              {running ? "RUN" : "STOP"}
+            </ModeLamp>
+          </div>
+        </div>
+      </Key>
     );
   },
 };
@@ -348,11 +533,13 @@ export const componentViews: {
   lamp,
   controller,
   "push-button": pushButtonView({
+    model: "push-button",
     name: "Push button (NO)",
     contact: "NO",
     colour: "green",
   }),
   "push-button-nc": pushButtonView({
+    model: "push-button-nc",
     name: "Push button (NC)",
     contact: "NC",
     colour: "red",

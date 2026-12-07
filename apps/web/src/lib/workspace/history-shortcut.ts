@@ -10,7 +10,7 @@ export type HistoryShortcutEvent = {
 const textEntryTags = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
 /** Typing targets keep their own undo, such as text fields in the ladder editor. */
-function isTextEntry(target: unknown): boolean {
+export function isTextEntry(target: unknown): boolean {
   if (typeof target !== "object" || target === null) return false;
   const { tagName, isContentEditable } = target as {
     tagName?: unknown;

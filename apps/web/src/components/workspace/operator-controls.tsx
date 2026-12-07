@@ -29,22 +29,19 @@ function keepSelection(event: React.MouseEvent) {
   event.stopPropagation();
 }
 
-const capColour = {
-  green:
-    "bg-[radial-gradient(circle_at_35%_30%,var(--start-green-hi),var(--start-green)_55%,var(--start-green-lo))]",
-  red: "bg-[radial-gradient(circle_at_35%_30%,#d8524d,var(--stop-red)_55%,var(--stop-red-deep))]",
-};
-
+/** A push button set into its key cap; its icon glows in `colour` while held. */
 export function PushButtonCap({
   label,
   colour,
   pressed,
   operate,
+  children,
 }: {
   label: string;
-  colour: keyof typeof capColour;
+  colour: "green" | "red";
   pressed: boolean;
   operate: Operate | undefined;
+  children: React.ReactNode;
 }) {
   const hold = useRef<Hold>(noHold);
   const apply = (change: HoldChange) => {
@@ -58,7 +55,7 @@ export function PushButtonCap({
       aria-label={label}
       aria-pressed={pressed}
       disabled={!operate}
-      className="nodrag nopan grid size-12 cursor-pointer place-items-center rounded-full border border-graphite/40 bg-linear-to-b from-screw-mid to-screw-rim shadow-[0_2px_3px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
+      className={`key-well nodrag nopan ${colour}${pressed ? " pressed" : ""} focus-visible:outline-2 focus-visible:outline-focus`}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -76,14 +73,7 @@ export function PushButtonCap({
       onBlur={() => apply(letGo(hold.current, "key"))}
       onClick={keepSelection}
     >
-      <span
-        aria-hidden="true"
-        className={`size-9 rounded-full border border-graphite/30 transition-transform duration-75 ${capColour[colour]} ${
-          pressed
-            ? "translate-y-px scale-90 shadow-[inset_0_2px_3px_rgb(46_40_33/0.45)]"
-            : "shadow-[0_2px_2px_rgb(46_40_33/0.35),inset_0_2px_2px_rgb(255_255_255/0.35)]"
-        }`}
-      />
+      {children}
     </button>
   );
 }
@@ -105,7 +95,7 @@ export function SelectorKnob({
       aria-label={label}
       aria-checked={on}
       disabled={!operate}
-      className="nodrag nopan grid size-12 cursor-pointer place-items-center rounded-full border border-graphite/40 bg-linear-to-b from-plate to-graphite shadow-[0_2px_3px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
+      className="key-knob nodrag nopan focus-visible:outline-2 focus-visible:outline-focus"
       onClick={(event) => {
         keepSelection(event);
         toggle();
@@ -115,12 +105,7 @@ export function SelectorKnob({
       }}
       onKeyUp={operatingKey}
     >
-      <span
-        aria-hidden="true"
-        className={`h-9 w-2.5 rounded-full bg-plate-ink shadow-[0_1px_1px_rgb(46_40_33/0.5)] transition-transform duration-100 ${
-          on ? "rotate-45" : "-rotate-45"
-        }`}
-      />
+      <span aria-hidden="true" className="key-knob-bulge" />
     </button>
   );
 }
@@ -143,7 +128,7 @@ export function RunStopSwitch({
       aria-label={label}
       aria-checked={running}
       disabled={!operate}
-      className="nodrag nopan flex cursor-pointer items-center gap-1 rounded-[6px] border border-graphite/40 bg-plate p-0.5 font-mono text-[9px] leading-none shadow-[0_1px_2px_rgb(46_40_33/0.35)] focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
+      className="run-stop nodrag nopan focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-3"
       onClick={(event) => {
         keepSelection(event);
         toggle();
@@ -153,16 +138,11 @@ export function RunStopSwitch({
       }}
       onKeyUp={operatingKey}
     >
-      <span
-        aria-hidden="true"
-        className={`rounded-[4px] px-1.5 py-1 ${running ? "bg-plate-ink text-plate" : "text-plate-ink/70"}`}
-      >
+      <span aria-hidden="true" className="run-stop-thumb" />
+      <span aria-hidden="true" className="run-stop-legend for-run">
         RUN
       </span>
-      <span
-        aria-hidden="true"
-        className={`rounded-[4px] px-1.5 py-1 ${running ? "text-plate-ink/70" : "bg-plate-ink text-plate"}`}
-      >
+      <span aria-hidden="true" className="run-stop-legend for-stop">
         STOP
       </span>
     </button>

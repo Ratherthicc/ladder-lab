@@ -1,0 +1,177 @@
+/** The right-click card. It sits in `body`, so it is styled outside `.ws`. */
+.ws-cmenu {
+  position: fixed;
+  z-index: 50;
+  width: 288px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--card-edge);
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 2px 0 var(--panel-ledge),
+    0 14px 28px rgba(46, 40, 33, 0.18);
+  font-family: var(--font-sans);
+  color: var(--graphite);
+  transform-origin: 0 0;
+  animation: component-menu-in 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.ws-cmenu.leaving {
+  pointer-events: none;
+  animation: component-menu-out 0.12s ease-in forwards;
+}
+
+.ws-cmenu > * {
+  animation: component-menu-rise 0.2s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.ws-cmenu > :nth-child(2) {
+  animation-delay: 0.03s;
+}
+
+.ws-cmenu > :nth-child(3) {
+  animation-delay: 0.05s;
+}
+
+.ws-cmenu > :nth-child(4) {
+  animation-delay: 0.07s;
+}
+
+.ws-cmenu > :nth-child(5) {
+  animation-delay: 0.09s;
+}
+
+.ws-cmenu > :nth-child(6) {
+  animation-delay: 0.11s;
+}
+
+@keyframes component-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes component-menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes component-menu-rise {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.ws-cmenu-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 12px;
+}
+
+.ws-cmenu-cap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--well);
+  color: var(--ink-label);
+}
+
+.ws-cmenu-cap.dk {
+  background: var(--plate);
+  color: var(--plate-ink);
+}
+
+.ws-cmenu-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ws-cmenu-name .ttl {
+  font: 700 16px / 20px var(--font-sans);
+}
+
+.ws-cmenu-name .sub {
+  font: 400 13px / 18px var(--font-sans);
+  color: var(--ink-muted);
+}
+
+.ws-cmenu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font: 500 15px var(--font-sans);
+  color: var(--graphite);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.08s;
+}
+
+.ws-cmenu-item:hover,
+.ws-cmenu-item:focus-visible {
+  background: var(--chip-green);
+  outline: none;
+}
+
+.ws-cmenu-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--graphite);
+}
+
+.ws-cmenu-item.danger {
+  color: var(--stop-red-ink);
+}
+
+.ws-cmenu-item.danger:hover,
+.ws-cmenu-item.danger:focus-visible {
+  background: #f6e1de;
+}
+
+.ws-cmenu-item kbd {
+  margin-left: auto;
+  padding: 3px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--card-top);
+  box-shadow: inset 0 -1px 0 var(--rule);
+  font: 700 11px var(--font-mono);
+  color: var(--ink-muted);
+}
+
+.ws-cmenu-item.danger kbd {
+  border-color: #e2b5b0;
+  background: #fbedeb;
+  box-shadow: inset 0 -1px 0 #e2b5b0;
+  color: #8e2724;
+}
+
+.ws-cmenu-rule {
+  border: 0;
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-cmenu,
+  .ws-cmenu > * {
+    animation: none;
+  }
+}

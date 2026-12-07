@@ -1,34 +1,89 @@
 /** React Flow's base styles restyled for the Control Cabinet theme (ADR 0008). */
 .workspace-canvas .react-flow {
-  --xy-edge-stroke: var(--graphite);
-  --xy-edge-stroke-width: 2.5;
-  --xy-edge-stroke-selected: var(--amber-lo);
-  --xy-connectionline-stroke: var(--amber-lo);
-  --xy-connectionline-stroke-width: 2.5;
   background: transparent;
 }
 
-.workspace-canvas .react-flow__edge-path {
-  stroke: var(--graphite);
-  stroke-width: 2.5;
+/** Each Wire is a jacket (the edge path) under a narrower core, both coloured by its Net. */
+.workspace-canvas .workspace-wire {
+  --wire-jacket: #665e56;
+  --wire-core: #ada69d;
 }
 
-.workspace-canvas .workspace-wire.net-24v .react-flow__edge-path {
-  stroke: var(--net-24v);
+.workspace-canvas .workspace-wire.net-24v {
+  --wire-jacket: #2b733c;
+  --wire-core: #7be394;
 }
 
-.workspace-canvas .workspace-wire.net-0v .react-flow__edge-path {
-  stroke: var(--net-0v);
+.workspace-canvas .workspace-wire.net-0v {
+  --wire-jacket: #2a4f80;
+  --wire-core: #8fb4e6;
 }
 
-.workspace-canvas .workspace-wire.net-floating .react-flow__edge-path {
-  stroke: var(--net-floating);
+.workspace-canvas .workspace-wire.net-short {
+  --wire-jacket: var(--amber-deep);
+  --wire-core: var(--amber);
+}
+
+.workspace-canvas .react-flow__edge.selected {
+  --wire-jacket: #906522;
+  --wire-core: #fbc04e;
+}
+
+/** Sits on the selected Wire's long run, stretched along it, and drags the run sideways. */
+.workspace-canvas .workspace-wire .wire-grip-frame {
+  overflow: visible;
+  pointer-events: all;
+}
+
+.workspace-canvas .workspace-wire .wire-grip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 2px solid #906522;
+  border-radius: 50%;
+  background: #fff6e0;
+  box-shadow: 0 2px 4px rgb(46 40 33 / 0.3);
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.workspace-canvas .workspace-wire .wire-grip.horizontal {
+  cursor: ns-resize;
+}
+
+.workspace-canvas .workspace-wire .wire-grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.workspace-canvas .workspace-wire path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s;
+}
+
+.workspace-canvas .workspace-wire .wire-shadow {
+  stroke: rgb(46 40 33 / 0.2);
+  stroke-width: 13;
+  transform: translateY(5px);
+  pointer-events: none;
+}
+
+.workspace-canvas .workspace-wire .react-flow__edge-path {
+  stroke: var(--wire-jacket);
+  stroke-width: 12;
+}
+
+.workspace-canvas .workspace-wire .wire-core {
+  stroke: var(--wire-core);
+  stroke-width: 5;
+  pointer-events: none;
 }
 
 /** A shorted Net pulses so the Guest can find the Wires to remove. */
-.workspace-canvas .workspace-wire.net-short .react-flow__edge-path {
-  stroke: var(--amber);
-  stroke-width: 4;
+.workspace-canvas .workspace-wire.net-short .wire-core {
   animation: workspace-short-pulse 0.9s ease-in-out infinite alternate;
 }
 
@@ -42,53 +97,733 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .workspace-canvas .workspace-wire.net-short .react-flow__edge-path {
+  .workspace-canvas .workspace-wire.net-short .wire-core {
     animation: none;
     stroke-dasharray: 8 4;
   }
 }
 
-.workspace-canvas .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--amber-lo);
-  stroke-width: 3.5;
-}
-
-.workspace-canvas .react-flow__connection-path {
-  stroke: var(--amber-lo);
-  stroke-width: 2.5;
-}
-
 .workspace-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+
+/** A selected Component's ring already marks focus, so the outline shows only on unselected ones. */
+.workspace-canvas
+.react-flow__node:focus-visible:not(.selected, .component-exiting) {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-  border-radius: 14px;
+  border-radius: 22px;
+}
+
+/* Components are drawn as key caps with dark socket strips on their sides. */
+
+.workspace-canvas .component-key {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border-radius: 22px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  background: linear-gradient(180deg, #fffcf8, #eee7e0);
+  border: 1.5px solid #a39b93;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    0 10px 0 #c9c1b9,
+    0 10px 0 1.5px #a39b93,
+    0 22px 20px rgba(46, 40, 33, 0.18);
+  color: #453e36;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.workspace-canvas .component-key.dark {
+  background: linear-gradient(180deg, #d8d0c8, #bfb7af);
+  border-color: #6b645c;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.75),
+    0 10px 0 #8c847b,
+    0 10px 0 1.5px #6b645c,
+    0 22px 20px rgba(46, 40, 33, 0.2);
+}
+
+.workspace-canvas .component-key.lit {
+  background: radial-gradient(circle at 50% 40%, #fff3d2, #fbc04e 55%, #f5b13f);
+  border-color: #c98a2e;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.75),
+    0 10px 0 #f0a83b,
+    0 10px 0 1.5px #c98a2e,
+    0 0 0 10px rgba(251, 192, 78, 0.12),
+    0 4px 36px 14px rgba(251, 192, 78, 0.38),
+    0 22px 20px rgba(46, 40, 33, 0.14);
+}
+
+.workspace-canvas .component-key-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.workspace-canvas .component-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 15px;
+  color: #27211b;
+  white-space: nowrap;
+}
+
+.workspace-canvas .socket-strip {
+  position: absolute;
+  width: 44px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #3e372f, #2b251f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 0 #1e1914,
+    0 8px 10px rgba(46, 40, 33, 0.22);
+  transform: translateX(-50%);
+}
+
+.workspace-canvas .port-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #4a433b;
+  transform: translateY(-50%);
 }
 
 .workspace-canvas .react-flow__handle.workspace-port {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--screw-rim);
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 2px solid #1e1914;
   border-radius: 9999px;
-  background: radial-gradient(
-    circle at 35% 35%,
-    var(--highlight),
-    var(--screw-mid) 60%,
-    var(--screw-rim)
-  );
+  background: radial-gradient(circle at 35% 30%, #fff, #d6cfc7 40%, #7b736b);
   transform: translate(-50%, -50%);
+}
+
+.workspace-canvas .react-flow__handle.workspace-port::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 13px;
+  height: 2.5px;
+  margin: -1.25px 0 0 -6.5px;
+  border-radius: 2px;
+  background: rgba(46, 40, 33, 0.7);
+  transform: rotate(-45deg);
+  pointer-events: none;
 }
 
 .workspace-canvas .react-flow__handle.workspace-port:hover,
 .workspace-canvas .react-flow__handle.workspace-port.connectingto.valid {
-  background: radial-gradient(
-    circle at 35% 35%,
-    var(--highlight),
-    var(--amber) 60%,
-    var(--amber-deep)
-  );
+  background: radial-gradient(circle at 35% 30%, #fff4d6, #f0a83b 45%, #906522);
 }
 
+/* Operator controls set into a key cap. */
+
+.workspace-canvas .key-well {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #453e36;
+  background: radial-gradient(circle at 50% 30%, #fff, #f7f2ec 55%, #e6dfd8);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -3px 4px rgba(46, 40, 33, 0.1),
+    0 3px 0 #d3cbc3,
+    0 6px 8px rgba(46, 40, 33, 0.18);
+  transform: translate(-50%, -50%) translateY(-1px);
+  outline-offset: 6px;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    box-shadow 0.08s,
+    transform 0.08s;
+}
+
+.workspace-canvas .key-well svg {
+  flex: none;
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.9));
+  transition: filter 0.15s;
+}
+
+.workspace-canvas .key-well.pressed {
+  background: radial-gradient(circle at 50% 30%, #fbfefa, #edf5ec 55%, #dce8da);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 3px rgba(46, 40, 33, 0.08),
+    0 1px 0 #cfc8c0,
+    0 2px 3px rgba(46, 40, 33, 0.16);
+  transform: translate(-50%, -50%) translateY(2px);
+}
+
+.workspace-canvas .key-well.pressed.green {
+  color: #2d7940;
+}
+
+.workspace-canvas .key-well.pressed.green svg {
+  filter: drop-shadow(0 0 5px rgba(72, 192, 101, 0.75))
+    drop-shadow(0 0 14px rgba(72, 192, 101, 0.55))
+    drop-shadow(0 0 28px rgba(72, 192, 101, 0.35));
+}
+
+.workspace-canvas .key-well.pressed.red {
+  color: #b23a35;
+}
+
+.workspace-canvas .key-well.pressed.red svg {
+  filter: drop-shadow(0 0 5px rgba(216, 82, 77, 0.75))
+    drop-shadow(0 0 14px rgba(216, 82, 77, 0.5));
+}
+
+.workspace-canvas .key-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  outline-offset: 6px;
+}
+
+.workspace-canvas .key-knob-bulge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #fff, #f7f2ec 55%, #e6dfd8);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -3px 4px rgba(46, 40, 33, 0.1),
+    0 3px 0 #d3cbc3,
+    0 8px 14px rgba(46, 40, 33, 0.28);
+  transform: rotate(-45deg);
+  transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+.workspace-canvas .key-knob-bulge::after {
+  content: "";
+  position: absolute;
+  left: 29px;
+  top: 5px;
+  width: 6px;
+  height: 22px;
+  border-radius: 3px;
+  background: #453e36;
+  transition:
+    background 0.15s,
+    filter 0.15s;
+}
+
+.workspace-canvas .key-knob[aria-checked="true"] .key-knob-bulge {
+  transform: rotate(45deg);
+}
+
+.workspace-canvas .key-knob[aria-checked="true"] .key-knob-bulge::after {
+  background: #2d7940;
+  filter: drop-shadow(0 0 5px rgba(72, 192, 101, 0.75))
+    drop-shadow(0 0 14px rgba(72, 192, 101, 0.5));
+}
+
+/** Corner legends share one inset on both axes; a 1 line-height keeps the text's box flush with it. */
+.workspace-canvas .key-legend {
+  --legend-inset: 20px;
+  position: absolute;
+  top: var(--legend-inset);
+  height: 12px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #59524a;
+}
+
+.workspace-canvas .key-legend.start {
+  left: var(--legend-inset);
+}
+
+.workspace-canvas .key-legend.end {
+  right: var(--legend-inset);
+}
+
+/** The Controller's mode controls, in the top corner its Ports never reach. */
+.workspace-canvas .controller-mode {
+  position: absolute;
+  top: 0;
+  right: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: 108px;
+}
+
+/** Housed like the socket strips: dark, and straddling the top edge of the cap. */
+.workspace-canvas .mode-strip {
+  margin-top: -17px;
+  padding: 5px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #3e372f, #2b251f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 0 #1e1914,
+    0 8px 10px rgba(46, 40, 33, 0.22);
+}
+
+/**
+ * Two columns, inset by the housing, border and track padding, so each light sits under its half
+ * of the switch.
+ */
+.workspace-canvas .controller-mode-lamps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+  padding: 0 8px;
+}
+
+.workspace-canvas .mode-lamp {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 10px;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #4a433b;
+}
+
+/** The halo fades and swells in behind the light when it comes on or changes colour. */
+.workspace-canvas .mode-lamp::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--mode-glow) 0%, transparent 70%);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.4);
+  transition:
+    opacity 0.3s ease-out,
+    transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  pointer-events: none;
+}
+
+.workspace-canvas .mode-lamp[data-state="on"] {
+  --mode-glow: rgba(72, 192, 101, 0.55);
+}
+
+.workspace-canvas .mode-lamp[data-state="attention"] {
+  --mode-glow: rgba(240, 168, 59, 0.6);
+}
+
+.workspace-canvas .mode-lamp:not([data-state="off"])::before {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+.workspace-canvas .mode-lamp [data-slot="pilot-light"] {
+  position: relative;
+}
+
+/** A slide switch in the dark of the socket strips, with a cap-coloured thumb that springs across. */
+.workspace-canvas .run-stop {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  height: 22px;
+  padding: 2px;
+  border: 1px solid #1e1914;
+  border-radius: 7px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  background: linear-gradient(180deg, #2b251f, #3e372f);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.workspace-canvas .run-stop:disabled {
+  cursor: default;
+}
+
+.workspace-canvas .run-stop-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: 5px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  background: linear-gradient(180deg, #fffcf8, #e6dfd8);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 #a39b93,
+    0 2px 3px rgba(0, 0, 0, 0.3);
+  transition:
+    translate 0.32s cubic-bezier(0.3, 1.4, 0.5, 1),
+    scale 0.12s ease-out;
+}
+
+.workspace-canvas .run-stop[aria-checked="false"] .run-stop-thumb {
+  translate: 100% 0;
+}
+
+/** Squeezes a little under the finger, like a real slide catching its detent. */
+.workspace-canvas .run-stop:active:not(:disabled) .run-stop-thumb {
+  scale: 0.94 0.9;
+}
+
+.workspace-canvas .run-stop-legend {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: rgba(248, 243, 236, 0.55);
+  transition: color 0.2s 0.06s;
+}
+
+.workspace-canvas .run-stop[aria-checked="true"] .run-stop-legend.for-run,
+.workspace-canvas .run-stop[aria-checked="false"] .run-stop-legend.for-stop {
+  color: #27211b;
+}
+
+.workspace-canvas .run-stop:hover:not(:disabled) .run-stop-legend {
+  color: rgba(248, 243, 236, 0.8);
+}
+
+.workspace-canvas
+  .run-stop:hover:not(:disabled)[aria-checked="true"]
+  .run-stop-legend.for-run,
+.workspace-canvas
+  .run-stop:hover:not(:disabled)[aria-checked="false"]
+  .run-stop-legend.for-stop {
+  color: #27211b;
+}
 .workspace-canvas .react-flow__attribution {
   background: transparent;
   font-size: 10px;
+}
+
+.workspace-canvas .socket-strip.horizontal {
+  width: auto;
+  height: 44px;
+  background: linear-gradient(180deg, #3e372f, #2b251f);
+  transform: translateY(-50%);
+}
+
+.workspace-canvas .socket-strip.movable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.workspace-canvas .socket-strip.movable:active {
+  cursor: grabbing;
+}
+
+.workspace-canvas .socket-strip.movable:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.workspace-canvas .component-key.ports-top .key-legend {
+  top: auto;
+  bottom: var(--legend-inset);
+}
+
+/** Wraps the key and the base it stands on, so the gap is even on all four sides. */
+.workspace-canvas .component-selection {
+  position: absolute;
+  inset: -10px -10px -20px;
+  border: 2.5px solid var(--amber);
+  border-radius: 30px;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.06);
+  transition:
+    opacity 0.1s ease-in,
+    transform 0.1s ease-in;
+}
+
+.workspace-canvas .component-selection.shown {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.12s ease-out,
+    transform 0.26s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas .component-selection {
+    transform: none;
+  }
+}
+
+/** Gives `setDragImage` something empty to show; it must be in the page to count. */
+.ws-drag-blank {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.workspace-canvas .placement-preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.workspace-canvas .placement-drop {
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  border: 2.5px dashed var(--amber);
+  border-radius: 24px;
+  background: rgba(240, 168, 59, 0.14);
+  box-shadow: 0 0 0 6px rgba(240, 168, 59, 0.12);
+}
+
+.workspace-canvas .placement-ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0.92;
+  transform: translate(-6px, -14px) rotate(-2deg);
+  filter: drop-shadow(0 18px 18px rgba(46, 40, 33, 0.25));
+  animation: placement-lift 0.16s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+
+@keyframes placement-lift {
+  from {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas .placement-ghost {
+    animation: none;
+  }
+}
+
+/** Starts from the lifted, tilted placement preview and lands like a brick: drop, squash, settle. */
+.workspace-canvas .component-landing {
+  transform-origin: 50% 100%;
+  animation: component-land 0.4s cubic-bezier(0.3, 0, 0.3, 1);
+}
+
+@keyframes component-land {
+  0% {
+    transform: translate(-6px, -14px) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  45% {
+    transform: translateY(1px) scale(1.015, 0.98);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.4, 1);
+  }
+  70% {
+    transform: translateY(-1.5px);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/** The drop box giving way under the landed key: it spreads out and fades. */
+.workspace-canvas .landing-dust {
+  position: absolute;
+  inset: 0 0 -10px;
+  border: 2.5px dashed var(--amber);
+  border-radius: 24px;
+  background: rgba(240, 168, 59, 0.14);
+  pointer-events: none;
+  opacity: 0;
+  animation: landing-dust 0.4s ease-out;
+}
+
+@keyframes landing-dust {
+  0%,
+  35% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas .component-landing,
+  .workspace-canvas .landing-dust {
+    animation: none;
+  }
+}
+
+.workspace-canvas .component-body {
+  position: absolute;
+  inset: 0;
+}
+
+/** Pops a Component up from its base as the opened Workspace spreads out from the centre. */
+.workspace-canvas .component-entering .component-body {
+  transform-origin: 50% 100%;
+  animation: component-enter 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.3)
+    var(--enter-delay) both;
+}
+
+@keyframes component-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+}
+
+/** Hides Ports until their Component appears, without moving them while React Flow measures. */
+.workspace-canvas .component-entering .workspace-port {
+  animation: port-enter 0.2s ease-out calc(var(--enter-delay) + 0.18s) both;
+}
+
+@keyframes port-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/**
+ * Draws a Wire out of one end by sliding a single dash, as long as the Wire, along every layer.
+ * Outranks the energised flow and short pulse, which take over again once the entrance ends.
+ */
+.ws.workspace-canvas .react-flow__edge.workspace-wire .wire-drawing path {
+  stroke-dasharray: var(--wire-length) var(--wire-length);
+  animation: wire-draw var(--wire-duration) cubic-bezier(0.45, 0, 0.25, 1)
+    var(--wire-delay) both;
+}
+
+.ws.workspace-canvas
+  .react-flow__edge.workspace-wire
+  .wire-drawing.reverse
+  path {
+  animation-name: wire-draw-reverse;
+}
+
+/** The flow joins once the Wire is drawn, by the same fade as when the Simulation starts. */
+.ws.workspace-canvas .react-flow__edge.workspace-wire .wire-drawing .wire-core {
+  opacity: 1;
+}
+
+.ws.workspace-canvas .react-flow__edge.workspace-wire .wire-drawing .wire-flow {
+  opacity: 0;
+}
+
+@keyframes wire-draw {
+  from {
+    stroke-dashoffset: var(--wire-length);
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wire-draw-reverse {
+  from {
+    stroke-dashoffset: calc(-1 * var(--wire-length));
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/** A deleted Component plays its entrance backwards: Ports fade, then it sinks into its base. */
+.workspace-canvas .react-flow__node.component-exiting {
+  pointer-events: none;
+}
+
+.workspace-canvas .react-flow__node.component-exiting .component-body {
+  transform-origin: 50% 100%;
+  animation: component-enter 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.3) reverse both;
+}
+
+.workspace-canvas .react-flow__node.component-exiting .workspace-port {
+  animation: port-enter 0.2s ease-out reverse both;
+}
+
+/** Its Wires draw back into the deleted end over the same time. */
+.ws.workspace-canvas .react-flow__edge.workspace-wire.wire-exiting {
+  pointer-events: none;
+}
+
+.ws.workspace-canvas .react-flow__edge.workspace-wire.wire-exiting path {
+  stroke-dasharray: var(--wire-length) var(--wire-length);
+  animation: wire-draw 0.38s cubic-bezier(0.45, 0, 0.25, 1) reverse both;
+}
+
+.ws.workspace-canvas
+  .react-flow__edge.workspace-wire.wire-exiting.into-target
+  path {
+  animation-name: wire-draw-reverse;
+}
+
+.ws.workspace-canvas .react-flow__edge.workspace-wire.wire-exiting .wire-flow {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-canvas .component-entering .component-body,
+  .workspace-canvas .component-entering .workspace-port {
+    animation: none;
+  }
+
+  .ws.workspace-canvas .react-flow__edge.workspace-wire .wire-drawing path {
+    stroke-dasharray: none;
+    animation: none;
+  }
+}
+
+/** React Flow lifts the Wire being drawn over everything; it belongs under the Components like the rest. */
+.workspace-canvas svg.react-flow__connectionline {
+  z-index: 0;
 }

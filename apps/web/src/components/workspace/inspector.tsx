@@ -15,6 +15,7 @@ import type {
   PortGroup,
 } from "@/lib/workspace/inspect";
 import { Icon, modelIcon } from "./model-icon";
+import { useLeaving } from "./use-leaving";
 import { componentViews } from "./views";
 import "./inspector.css";
 
@@ -384,21 +385,7 @@ function useSwap(incoming: Inspection): {
   return { inspection: held.current, phase, settle };
 }
 
-/**
- * Keeps the last inspected id for one exit animation after the selection clears, or not at all
- * when reduced motion is asked for.
- */
-export function useInspected(id: string | undefined): {
-  shown: string | undefined;
-  leaving: boolean;
-} {
-  const [shown, setShown] = useState(id);
-  if (id !== undefined && id !== shown) setShown(id);
-  useEffect(() => {
-    if (id !== undefined) return;
-    const quick = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => setShown(undefined), quick ? 0 : exitMs);
-    return () => clearTimeout(timer);
-  }, [id]);
-  return { shown, leaving: id === undefined && shown !== undefined };
+/** Keeps the last inspected id for the panel's exit animation. */
+export function useInspected(id: string | undefined) {
+  return useLeaving(id, exitMs);
 }
