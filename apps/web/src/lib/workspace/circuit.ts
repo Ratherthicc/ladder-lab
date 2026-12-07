@@ -1,13 +1,24 @@
 /** What the editor shows about the running circuit, read from a Simulation snapshot. */
-import type {
-  NetState,
-  PortRef,
-  SimulationSnapshot,
-  Workspace,
+import {
+  type NetState,
+  netStateOf,
+  type PortRef,
+  type SimulationSnapshot,
+  type Workspace,
 } from "@ladderlab/sim-engine";
 
 function portKey(ref: PortRef): string {
   return JSON.stringify([ref.component, ref.port]);
+}
+
+function netStates(
+  snapshot: SimulationSnapshot | undefined,
+): Map<string, NetState> {
+  const stateByPort = new Map<string, NetState>();
+  for (const net of snapshot?.nets ?? []) {
+    for (const port of net.ports) stateByPort.set(portKey(port), net.state);
+  }
+  return stateByPort;
 }
 
 /**
@@ -18,15 +29,34 @@ export function wireNets(
   workspace: Workspace,
   snapshot: SimulationSnapshot | undefined,
 ): Record<string, NetState | undefined> {
-  const stateByPort = new Map<string, NetState>();
-  for (const net of snapshot?.nets ?? []) {
-    for (const port of net.ports) stateByPort.set(portKey(port), net.state);
-  }
+  const stateByPort = netStates(snapshot);
   return Object.fromEntries(
     workspace.wires.map((wire) => [
       wire.id,
       stateByPort.get(portKey(wire.from)),
     ]),
+  );
+}
+
+/**
+ * The state of the Net a Wire being drawn from `from` would sit on once it joins `to`, so it can
+ * look like that Wire before it is placed.
+ */
+export function pendingWireNet(
+  snapshot: SimulationSnapshot | undefined,
+  from: PortRef,
+  to: PortRef | undefined,
+): NetState | undefined {
+  const stateByPort = netStates(snapshot);
+  const ends = [from, ...(to ? [to] : [])].map((end) =>
+    stateByPort.get(portKey(end)),
+  );
+  if (ends.includes(undefined)) return undefined;
+  if (ends.includes("short")) return "short";
+  return netStateOf(
+    ends.filter(
+      (state): state is "+24V" | "0V" => state === "+24V" || state === "0V",
+    ),
   );
 }
 

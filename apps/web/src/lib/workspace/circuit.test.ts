@@ -1,6 +1,6 @@
 import { createSimulation, type Workspace } from "@ladderlab/sim-engine";
 import { describe, expect, it } from "vitest";
-import { faults, wireNets } from "./circuit";
+import { faults, pendingWireNet, wireNets } from "./circuit";
 import { connect, emptyWorkspace, placeComponent } from "./document";
 
 const at = { x: 0, y: 0 };
@@ -99,5 +99,44 @@ describe("Components in Fault", () => {
     const workspace = build(["power-supply-24v", "lamp"], lampOnSupply);
     expect(faults(snapshotOf(workspace))).toEqual([]);
     expect(faults(undefined)).toEqual([]);
+  });
+});
+
+describe("the Net a Wire being drawn would join", () => {
+  const workspace = build(
+    ["power-supply-24v", "lamp", "lamp"],
+    [["PS1", "+24V", "H1", "X1"]],
+  );
+  const snapshot = snapshotOf(workspace);
+  const port = (component: string, name: string) => ({
+    component,
+    port: name,
+  });
+
+  it("looks like the Net it starts from while it has no other end", () => {
+    expect(pendingWireNet(snapshot, port("PS1", "+24V"), undefined)).toBe(
+      "+24V",
+    );
+    expect(pendingWireNet(snapshot, port("H2", "X1"), undefined)).toBe(
+      "floating",
+    );
+  });
+
+  it("takes on the potential of a driven Net it joins", () => {
+    expect(pendingWireNet(snapshot, port("H2", "X1"), port("PS1", "0V"))).toBe(
+      "0V",
+    );
+  });
+
+  it("shows the short it would make between +24V and 0V", () => {
+    expect(pendingWireNet(snapshot, port("H1", "X1"), port("PS1", "0V"))).toBe(
+      "short",
+    );
+  });
+
+  it("stays uncoloured without a snapshot", () => {
+    expect(
+      pendingWireNet(undefined, port("PS1", "+24V"), undefined),
+    ).toBeUndefined();
   });
 });

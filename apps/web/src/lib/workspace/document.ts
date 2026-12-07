@@ -7,11 +7,13 @@ import {
   catalog,
   type PortRef,
   type Program,
+  type WireRoute,
   WORKSPACE_VERSION,
   type Workspace,
 } from "@ladderlab/sim-engine";
 
 type Position = Workspace["components"][number]["position"];
+type PortSide = NonNullable<Workspace["components"][number]["portSide"]>;
 
 /** Designation letters by Component Model, after IEC 81346 where one fits. */
 const designationPrefix: Record<ComponentModelId, string> = {
@@ -151,6 +153,36 @@ export function setProgram(
     ...workspace,
     components: workspace.components.map((c) =>
       c.id === controllerId ? { ...c, program } : c,
+    ),
+  };
+}
+
+/** Pins a Wire's middle run where the Learner dragged it, or with no `route` hands it back to the editor's routing. */
+export function setWireRoute(
+  workspace: Workspace,
+  wireId: string,
+  route: WireRoute | undefined,
+): Workspace {
+  return {
+    ...workspace,
+    wires: workspace.wires.map((w) => {
+      if (w.id !== wireId) return w;
+      const { route: _, ...wire } = w;
+      return route ? { ...wire, route } : wire;
+    }),
+  };
+}
+
+/** Moves a Component's socket strip to another edge of its key; Wires stay on the same Ports. */
+export function setPortSide(
+  workspace: Workspace,
+  id: string,
+  portSide: PortSide,
+): Workspace {
+  return {
+    ...workspace,
+    components: workspace.components.map((c) =>
+      c.id === id ? { ...c, portSide } : c,
     ),
   };
 }

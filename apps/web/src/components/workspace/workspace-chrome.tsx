@@ -5,6 +5,7 @@ import { useReactFlow, useViewport } from "@xyflow/react";
 import Link from "next/link";
 import type * as React from "react";
 import { useEffect, useState } from "react";
+import { trashIcon } from "./clear-workspace";
 import { Icon, modelIcon } from "./model-icon";
 import { componentViews } from "./views";
 
@@ -102,14 +103,25 @@ export function GuestNotice() {
   );
 }
 
+/**
+ * Pointer users add a Component only by dragging it out; a click does nothing. Enter or Space
+ * (a click with `detail` 0) still places it, since a keyboard has no way to drag.
+ */
+function placeFromKeyboard(
+  place: (model: ComponentModelId) => void,
+  model: ComponentModelId,
+) {
+  return (event: React.MouseEvent) => {
+    if (event.detail === 0) place(model);
+  };
+}
+
 function startDrag(model: ComponentModelId) {
   return (event: React.DragEvent) => {
     event.dataTransfer.setData(modelDragType, model);
     event.dataTransfer.effectAllowed = "copy";
   };
 }
-
-export type Tool = "select" | "wire";
 
 /** The quick key caps; the rest of the Component Models sit in the All Components tray. */
 const quickModels: readonly ComponentModelId[] = [
@@ -119,23 +131,32 @@ const quickModels: readonly ComponentModelId[] = [
 ];
 
 export function Toolbar({
-  tool,
-  onTool,
+  canUndo,
+  onUndo,
+  canRedo,
+  onRedo,
   trayOpen,
   onTray,
   programOpen,
   onProgram,
+  canClear,
+  onClear,
   place,
   running,
   onRun,
   scanMs,
 }: {
-  tool: Tool;
-  onTool: (tool: Tool) => void;
+  canUndo: boolean;
+  onUndo: () => void;
+  canRedo: boolean;
+  onRedo: () => void;
   trayOpen: boolean;
   onTray: () => void;
   programOpen: boolean;
   onProgram: () => void;
+  /** False on an empty Workspace, which has nothing to clear. */
+  canClear: boolean;
+  onClear: () => void;
   place: (model: ComponentModelId) => void;
   running: boolean;
   onRun: () => void;
@@ -147,28 +168,43 @@ export function Toolbar({
     <div className="pn tools" role="toolbar" aria-label="Workspace tools">
       <button
         type="button"
-        className={tool === "select" ? "ib on" : "ib"}
-        aria-label="Select"
-        aria-pressed={tool === "select"}
-        data-tip="Select and move"
-        onClick={() => onTool("select")}
+        className="btn prog clr"
+        aria-label="Clear Workspace"
+        data-tip="Remove every Component · hold Esc"
+        disabled={!canClear}
+        onClick={onClear}
       >
         <Icon size={22} stroke={1.9}>
-          <path d="M4 4l7.07 17 2.51-7.39L21 11.07z" />
+          {trashIcon}
+        </Icon>
+        Clear
+      </button>
+      <button
+        type="button"
+        className="ib"
+        aria-label="Undo"
+        aria-keyshortcuts="Control+Z Meta+Z"
+        data-tip="Undo · Ctrl+Z"
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
+        <Icon size={22} stroke={1.9}>
+          <path d="M9 14L4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
         </Icon>
       </button>
       <button
         type="button"
-        className={tool === "wire" ? "ib on" : "ib"}
-        aria-label="Wire"
-        aria-pressed={tool === "wire"}
-        data-tip="Draw a Wire between Ports"
-        onClick={() => onTool("wire")}
+        className="ib"
+        aria-label="Redo"
+        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+        data-tip="Redo · Ctrl+Shift+Z"
+        disabled={!canRedo}
+        onClick={onRedo}
       >
         <Icon size={22} stroke={1.9}>
-          <circle cx="5" cy="19" r="2" />
-          <circle cx="19" cy="5" r="2" />
-          <path d="M6.5 17.5C8 11 11 8 17.5 6.5" />
+          <path d="M15 14l5-5-5-5" />
+          <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
         </Icon>
       </button>
       <span className="sep" aria-hidden="true" />
@@ -180,8 +216,9 @@ export function Toolbar({
           aria-label={`Add ${componentViews[model].name}`}
           data-tip={componentViews[model].name}
           draggable
+          data-model={model}
           onDragStart={startDrag(model)}
-          onClick={() => place(model)}
+          onClick={placeFromKeyboard(place, model)}
         >
           <Icon size={22} stroke={1.9}>
             {modelIcon[model]}
@@ -306,13 +343,23 @@ export function ZoomControls() {
   );
 }
 
+/** The full Component palette, popped up from the toolbar; Escape closes it. */
 export function ComponentTray({
   models,
   place,
+  onClose,
 }: {
   models: readonly ComponentModelId[];
   place: (model: ComponentModelId) => void;
+  onClose: () => void;
 }) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
   return (
     <section className="pn tray pop" aria-label="All Components">
       <div className="sheet-h">
@@ -326,8 +373,9 @@ export function ComponentTray({
             type="button"
             className="kb"
             draggable
+            data-model={model}
             onDragStart={startDrag(model)}
-            onClick={() => place(model)}
+            onClick={placeFromKeyboard(place, model)}
           >
             <span className={darkCaps.has(model) ? "cap dk" : "cap"}>
               <Icon size={22} stroke={1.9}>
