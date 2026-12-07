@@ -1,0 +1,412 @@
+/** The Inspector panel, kept to the Guest Workspace design's measurements and motion. */
+.inspector {
+  position: absolute;
+  z-index: 10;
+  left: 16px;
+  top: 80px;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-height: calc(100% - 96px);
+  padding: 0;
+  box-sizing: border-box;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  color: #27211b;
+  background: linear-gradient(180deg, #f9f3ed, #e4ddd7);
+  border: 1.5px solid #b2aaa2;
+  border-radius: 18px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 4px 0 #cac3bb,
+    0 4px 0 1.5px #b2aaa2,
+    0 16px 28px rgba(46, 40, 33, 0.18);
+}
+
+/** A long ease-out so the panel settles rather than stops; the resize duration is set inline from the distance. */
+.ws .inspector {
+  overflow: hidden;
+  transition:
+    height 0.22s cubic-bezier(0.32, 0.72, 0, 1),
+    width 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.ws .inspector.in-l {
+  animation: inspector-in 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top left;
+}
+
+.ws .inspector.out-l {
+  animation: inspector-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+@keyframes inspector-in {
+  from {
+    opacity: 0;
+    transform: translateX(-20px) scale(0.97);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes inspector-out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px) scale(0.97);
+  }
+}
+
+/** Sized by its own content; the frame around it follows that size through a transition. */
+.ws .inspector .insp-content {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 337px;
+  max-height: calc(100svh - 99px);
+}
+
+/** A switch between Components: fade the old out, resize the empty frame, fade the new in. */
+.ws .inspector .insp-content.out {
+  animation: inspector-content-out 0.08s ease-in forwards;
+}
+
+.ws .inspector .insp-content.resize {
+  opacity: 0;
+}
+
+.ws .inspector .insp-content.in {
+  animation: inspector-content-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes inspector-content-out {
+  to {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes inspector-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws .inspector,
+  .ws .inspector .insp-content {
+    animation: none;
+    transition: none;
+  }
+}
+
+.ws .inspector .insp-h {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 12px 16px 16px;
+  border-bottom: 1px solid #d3cbc3;
+}
+
+.ws .inspector .cap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 46px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  background: linear-gradient(180deg, #fffcf8, #eee7e0);
+  border: 1.5px solid #a39b93;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 4px 0 #bdb5ad,
+    0 4px 0 1px #a39b93;
+  color: #453e36;
+}
+
+.ws .inspector .cap.dk {
+  background: linear-gradient(180deg, #d3cbc3, #bcb4ac);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 4px 0 #8c847b,
+    0 4px 0 1px #6b645c;
+}
+
+.ws .inspector .kick {
+  display: block;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6b645c;
+}
+
+.ws .inspector .ttl {
+  display: block;
+  margin-top: 1px;
+  font-weight: 800;
+  font-stretch: 125%;
+  font-size: 19px;
+  line-height: 1.15;
+  color: #27211b;
+}
+
+.ws .inspector .meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #59524a;
+}
+
+.ws .inspector .body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ws .inspector .sec {
+  padding: 14px 16px 10px;
+}
+
+.ws .inspector .sec + .sec {
+  border-top: 1px solid #d3cbc3;
+}
+
+.ws .inspector .sec-h {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  margin: 0 4px 4px;
+}
+
+.ws .inspector .sec-t {
+  margin: 0;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: #27211b;
+}
+
+.ws .inspector .sec-c {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #6b645c;
+}
+
+.ws .inspector .col {
+  width: 84px;
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #6b645c;
+}
+
+.ws .inspector .prt {
+  display: grid;
+  grid-template-columns: 12px 64px minmax(0, 1fr) 84px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 4px;
+}
+
+.ws .inspector .prt.bare {
+  grid-template-columns: 12px 64px minmax(0, 1fr);
+}
+
+.ws .inspector .prt + .prt {
+  border-top: 1px solid #e4ddd6;
+}
+
+.ws .inspector .led {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(46, 40, 33, 0.32);
+  background: radial-gradient(circle at 35% 35%, #fff, #ada69d 45%, #665e56);
+}
+
+.ws .inspector .led.on {
+  background: radial-gradient(circle at 35% 35%, #fff, #48c065 45%, #2b733c);
+}
+
+.ws .inspector .led.fault {
+  background: radial-gradient(circle at 35% 35%, #fff, #f0a83b 45%, #906522);
+}
+
+.ws .inspector .chip {
+  justify-self: start;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: #e7e1da;
+  box-shadow: inset 0 1px 2px rgba(46, 40, 33, 0.16);
+  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #27211b;
+}
+
+.ws .inspector .to {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #27211b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws .inspector .via {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #6b645c;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws .inspector .to.empty {
+  font-weight: 400;
+  font-style: italic;
+  color: #8c847b;
+}
+
+.ws .inspector .rg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 84px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  /* biome-ignore lint/correctness/noUnknownProperty lint/correctness/noUnknownFunction: CSS Borders 4, not yet in Biome */
+  corner-shape: superellipse(1.5);
+  background: linear-gradient(180deg, #fbf7f2, #ece5de);
+  border: 1px solid #c6bfb7;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 0 rgba(46, 40, 33, 0.08);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #27211b;
+  white-space: nowrap;
+  padding: 0;
+  line-height: 1;
+  cursor: default;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+
+.ws .inspector .rg svg {
+  flex: none;
+  color: #6b645c;
+  transition: color 0.2s;
+}
+
+.ws .inspector .rg.live {
+  background: linear-gradient(180deg, #eef7ef, #ddeedf);
+  border-color: #9fc9a8;
+  color: #1f5a2f;
+}
+
+.ws .inspector .rg.live svg {
+  color: #2d7940;
+}
+
+.ws .inspector .rg.none {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed #c6bfb7;
+  color: #8c847b;
+  font-weight: 500;
+}
+
+.ws .inspector .insp-f {
+  flex: none;
+  padding: 12px 16px 16px;
+  border-top: 1px solid #d3cbc3;
+}
+
+.ws .inspector .insp-h .ib {
+  width: 32px;
+  height: 32px;
+}
+
+.ws .inspector .insp-f .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/** Rendered outside the Inspector so its scrolling body can't clip it; it sits east of its chip. */
+.inspector-tip {
+  position: fixed;
+  z-index: 50;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #1e1914;
+  color: #fff;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 6px 16px rgba(30, 25, 20, 0.35);
+}
+
+.inspector-tip::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  background: #1e1914;
+  border-radius: 2px;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.inspector-tip.shown {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-delay: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspector-tip {
+    transition: none;
+  }
+}

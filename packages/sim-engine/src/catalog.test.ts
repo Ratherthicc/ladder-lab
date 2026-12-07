@@ -35,6 +35,7 @@ describe("the Component Model catalog", () => {
 
   it("marks the controller as running a Program", () => {
     expect(catalog.controller.runsProgram).toBe(true);
+    expect(catalog.controller.scanPeriodMs).toBe(10);
     expect(catalog.controller.ports.map((p) => p.name)).toContain("I0");
   });
 
