@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ladderlab-api
+    runtime: docker
+    repo: https://github.com/YOUR_USERNAME/ladder-lab  # Update with your repo
+    branch: develop
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false  # Set manually in Render dashboard (Neon connection string)
+      - key: CORS_ORIGINS
+        value: '["https://ladderlab.vercel.app"]'  # Update with your Vercel domain
